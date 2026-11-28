@@ -93,6 +93,24 @@
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
   }
+
+  /* Reserve the scrollbar's width up front. Otherwise the scrollbar only
+     appears once results make the page taller than the viewport, and the whole
+     layout narrows sideways at that moment (classic, non-overlay scrollbars). */
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
+/*
+ * Radix's scroll lock (dialogs, selects, popovers) hides the page scrollbar and
+ * adds `margin-right: <scrollbar width> !important` to the body to make up for
+ * it. With a stable gutter the gutter is still there, so that margin would
+ * squeeze the page sideways whenever one opens. Higher specificity than
+ * react-remove-scroll-bar's `body[data-scroll-locked]`, so this wins.
+ */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
 }
 
 /*

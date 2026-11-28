@@ -1,6 +1,8 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { SearchApp } from "../components/SearchApp";
+import { SearchAppSkeleton } from "../components/SearchAppSkeleton";
+import { DEFAULT_CAMPUS, campusDescriptionForCode } from "../lib/campuses";
 import { fetchTerms } from "../lib/search";
 
 let terms: Awaited<ReturnType<typeof fetchTerms>> = [];
@@ -12,6 +14,13 @@ try {
   fetchError = "Unable to connect to UH SIS. Please try again later.";
   console.error("Failed to fetch terms on page load:", err);
 }
+
+// Same rule SearchApp uses to hide the Campus column, read from the URL here so
+// the loading placeholder's table has the same columns as the island's.
+const params = Astro.url.searchParams;
+const showCampus =
+  !!params.get("crn") ||
+  campusDescriptionForCode(params.get("campus") ?? DEFAULT_CAMPUS) == null;
 ---
 
 <Layout title="UH Course Search">
@@ -29,7 +38,11 @@ try {
           {fetchError}
         </div>
       ) : (
-        <SearchApp terms={terms} client:only="react" />
+        <SearchApp terms={terms} client:only="react">
+          {/* client:only renders nothing on the server; this holds the island's
+              space until it mounts, so the page doesn't jump on hydration. */}
+          <SearchAppSkeleton slot="fallback" showCampus={showCampus} />
+        </SearchApp>
       )
     }
   </div>

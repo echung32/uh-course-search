@@ -197,10 +197,14 @@ function SectionRow({
   );
 }
 
-function SkeletonRows({ columns }: { columns: number }) {
+// First-load placeholder rows: enough to push the footer below the fold on a
+// typical screen, so it isn't dragged down when the real (taller) rows land.
+const MAX_SKELETON_ROWS = 10;
+
+function SkeletonRows({ columns, rows }: { columns: number; rows: number }) {
   return (
     <>
-      {Array.from({ length: 5 }).map((_, i) => (
+      {Array.from({ length: rows }).map((_, i) => (
         <TableRow key={i}>
           {Array.from({ length: columns }).map((__, j) => (
             <TableCell key={j}>
@@ -239,9 +243,14 @@ export function ResultsTable({
   return (
     <TooltipProvider delayDuration={150}>
     <div className="space-y-4">
-      <div className={results ? "flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between" : "sr-only"}>
+      {/* The toolbar is laid out (with placeholders) while the first page loads,
+          not only once results exist — inserting it above the table when the
+          results land shoved the whole table down (the page's largest layout
+          shift). Hidden entirely only when there is nothing to show. */}
+      <div className={results || isLoading ? "flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between" : "sr-only"}>
           <span>
             <span role="status" aria-atomic="true">{results && !isLoading ? summary : ""}</span>
+            {!results && isLoading && <Skeleton aria-hidden="true" className="inline-block h-4 w-56 align-middle" />}
             {totalCount > 0 && results?.coverage && searchParams && (
               <>
                 {" · "}
@@ -251,10 +260,11 @@ export function ResultsTable({
             {tookMs != null && <> · Took {Math.round(tookMs)} ms</>}
           </span>
 
-          {results && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {(results || isLoading) && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex items-center gap-2">
               <span className="text-xs">Rows per page</span>
               <Select
+                disabled={!results}
                 value={String(pageMaxSize)}
                 onValueChange={(v) => onPageSizeChange(Number(v))}
               >
@@ -271,9 +281,13 @@ export function ResultsTable({
               </Select>
             </div>
 
-            <span className="text-xs">
-              Page {currentPage} of {totalPages}
-            </span>
+            {results ? (
+              <span className="text-xs">
+                Page {currentPage} of {totalPages}
+              </span>
+            ) : (
+              <Skeleton aria-hidden="true" className="h-4 w-20" />
+            )}
 
             <div className="flex items-center gap-1">
               <Button
@@ -281,7 +295,7 @@ export function ResultsTable({
                 size="icon"
                 className="h-8 w-8"
                 aria-label="First page"
-                disabled={currentPage <= 1}
+                disabled={!results || currentPage <= 1}
                 onClick={() => onPageChange(0)}
               >
                 <ChevronsLeft className="h-4 w-4" />
@@ -291,7 +305,7 @@ export function ResultsTable({
                 size="icon"
                 className="h-8 w-8"
                 aria-label="Previous page"
-                disabled={currentPage <= 1}
+                disabled={!results || currentPage <= 1}
                 onClick={() => onPageChange(pageOffset - pageMaxSize)}
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -301,7 +315,7 @@ export function ResultsTable({
                 size="icon"
                 className="h-8 w-8"
                 aria-label="Next page"
-                disabled={currentPage >= totalPages}
+                disabled={!results || currentPage >= totalPages}
                 onClick={() => onPageChange(pageOffset + pageMaxSize)}
               >
                 <ChevronRight className="h-4 w-4" />
@@ -311,7 +325,7 @@ export function ResultsTable({
                 size="icon"
                 className="h-8 w-8"
                 aria-label="Last page"
-                disabled={currentPage >= totalPages}
+                disabled={!results || currentPage >= totalPages}
                 onClick={() => onPageChange(lastPageOffset)}
               >
                 <ChevronsRight className="h-4 w-4" />
@@ -338,9 +352,21 @@ export function ResultsTable({
               <TableHead>Attributes</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <SkeletonRows columns={columns} />
+          {/* Skeleton only for the first load. Once there are results, a page
+              change or new search keeps the old rows (dimmed, inert) until the
+              new ones arrive, so the table doesn't collapse to the skeleton's
+              height and back. The dim is delayed so a fast response doesn't
+              flicker. */}
+          <TableBody
+            aria-busy={isLoading || undefined}
+            inert={isLoading && !!results}
+            className={cn(
+              "transition-opacity",
+              isLoading && results && "opacity-50 delay-150 duration-200",
+            )}
+          >
+            {isLoading && !results ? (
+              <SkeletonRows columns={columns} rows={Math.min(pageMaxSize, MAX_SKELETON_ROWS)} />
             ) : results?.data.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={columns} className="h-24 text-center text-muted-foreground">
