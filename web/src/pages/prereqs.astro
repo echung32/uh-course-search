@@ -1,4 +1,5 @@
 ---
+import { decodeBannerText } from "@/lib/bannerText";
 import Layout from "../layouts/Layout.astro";
 import { PrereqApp } from "../components/prereq/PrereqApp";
 import { fetchCampuses, fetchCourseOptions } from "../lib/analytics";
@@ -14,7 +15,7 @@ try {
     fetchCurrentPrereqTermInfo(),
   ]);
   campuses = campusList;
-  termLabel = termInfo?.description ?? "";
+  termLabel = decodeBannerText(termInfo?.description ?? "");
   // subjectCourse is "ICS 311"; the graph node id is the space-stripped "ICS311".
   courses = courseOptions.map((c) => ({
     value: c.subjectCourse.replace(/\s+/g, ""),

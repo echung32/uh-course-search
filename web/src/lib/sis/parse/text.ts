@@ -9,16 +9,7 @@
  * Samples in scripts/intercepted_calls.json (and verified live against ICS 311
  * prereqs, which are a multi-`<pre>` table).
  */
-
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ");
-}
+import { decodeBannerText } from "../../bannerText";
 
 const NO_INFO = /no\s+[\w\s]*information\s+available/i;
 
@@ -34,7 +25,7 @@ function fragmentToText(html: string, opts: { dropHeading?: boolean } = {}): str
   s = s.replace(/<\/(pre|p|tr|div|li)>/gi, "\n");
   s = s.replace(/<br\s*\/?>/gi, "\n");
   s = s.replace(/<[^>]+>/g, "");
-  s = decodeEntities(s);
+  s = decodeBannerText(s);
   return s
     .split("\n")
     .map((line) => line.replace(/[ \t]+/g, " ").trim())

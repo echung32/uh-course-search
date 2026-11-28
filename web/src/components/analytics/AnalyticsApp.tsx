@@ -1,5 +1,6 @@
 "use client";
 
+import { decodeBannerText } from "@/lib/bannerText";
 import * as React from "react";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,11 @@ interface AnalyticsAppProps {
   campuses: string[];
   /** Term codes that actually have rollup data, for the range selector. */
   rollupTerms: string[];
+}
+
+// Normalize before ranking and stacking so encoded and plain spellings share a series.
+function decodeFacetLabels(points: FacetTrendPoint[]): FacetTrendPoint[] {
+  return points.map((p) => ({ ...p, facetValue: decodeBannerText(p.facetValue) }));
 }
 
 /** One chart card. */
@@ -91,7 +97,7 @@ function AnalyticsAppInner({
 }: AnalyticsAppProps) {
   const termLabelMap = React.useMemo(() => {
     const m = new Map<string, string>();
-    for (const t of terms) m.set(t.code, t.description);
+    for (const t of terms) m.set(t.code, decodeBannerText(t.description));
     return m;
   }, [terms]);
   const termLabel = React.useCallback(
@@ -250,8 +256,8 @@ function AnalyticsAppInner({
     const withData = new Set(dataSorted);
     const noData = campuses.filter((c) => !withData.has(c));
     return [
-      ...dataSorted.map((name) => ({ value: name, label: name })),
-      ...noData.map((name) => ({ value: name, label: name, disabled: true })),
+      ...dataSorted.map((name) => ({ value: name, label: decodeBannerText(name) })),
+      ...noData.map((name) => ({ value: name, label: decodeBannerText(name), disabled: true })),
     ];
   }, [trend, campuses]);
   // Reset to "All campuses" (summed) when the course changes — the default view.
@@ -272,7 +278,7 @@ function AnalyticsAppInner({
   React.useEffect(() => {
     fetch(`/api/analytics/university-trend?facet=${facet}`)
       .then((r) => r.json())
-      .then((d) => setUni(d.points ?? []))
+      .then((d) => setUni(decodeFacetLabels(d.points ?? [])))
       .catch(() => setUni([]));
   }, [facet]);
   const uniInRange = React.useMemo(
@@ -285,7 +291,7 @@ function AnalyticsAppInner({
   React.useEffect(() => {
     fetch(`/api/analytics/delivery-mode`)
       .then((r) => r.json())
-      .then((d) => setDelivery(d.points ?? []))
+      .then((d) => setDelivery(decodeFacetLabels(d.points ?? [])))
       .catch(() => setDelivery([]));
   }, []);
   const deliveryInRange = React.useMemo(
@@ -295,11 +301,11 @@ function AnalyticsAppInner({
 
   // ── Term snapshot group (term + campus pickers) ──
   const termOptions: ComboboxOption[] = React.useMemo(
-    () => terms.map((t) => ({ value: t.code, label: t.description })),
-    [terms]
+    () => terms.map((t) => ({ value: t.code, label: termLabel(t.code) })),
+    [terms, termLabel]
   );
   const campusFilterOptions: ComboboxOption[] = React.useMemo(
-    () => campuses.map((c) => ({ value: c, label: c })),
+    () => campuses.map((c) => ({ value: c, label: decodeBannerText(c) })),
     [campuses]
   );
   // The "Term snapshot" group's effective term: the URL's, else the newest base

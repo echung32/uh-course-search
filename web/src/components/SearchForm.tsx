@@ -1,3 +1,4 @@
+import { decodeBannerText } from "@/lib/bannerText";
 import { useState, useEffect, useRef } from "react";
 import { Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,19 +50,8 @@ export function pickDefaultTerm(terms: AutocompleteItem[]): string {
   return (regular ?? terms[0])?.code ?? "";
 }
 
-// Banner descriptions arrive HTML-encoded (e.g. "Auto Body Repair &amp; …");
-// decode the handful of common entities so labels read naturally.
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
-
 const toOptions = (items: AutocompleteItem[]): ComboboxOption[] =>
-  items.map((i) => ({ value: i.code, label: decodeEntities(i.description) }));
+  items.map((i) => ({ value: i.code, label: decodeBannerText(i.description) }));
 
 // ── auto-search ──────────────────────────────────────────────────────────────
 //
@@ -369,7 +359,7 @@ export function SearchForm({
             id="subject"
             options={subjectOptions.map((s) => ({
               value: s.code,
-              label: `${s.code} — ${decodeEntities(s.description)}`,
+              label: `${s.code} — ${decodeBannerText(s.description)}`,
               keywords: s.description,
             }))}
             value={subject}
@@ -485,7 +475,7 @@ export function SearchForm({
             id="attributes"
             options={attributeOptions.map((a) => ({
               value: a.code,
-              label: `${a.code} — ${decodeEntities(a.description)} (${FAMILY_LABEL[attributeFamily(a.code)]})`,
+              label: `${a.code} — ${decodeBannerText(a.description)} (${FAMILY_LABEL[attributeFamily(a.code)]})`,
               keywords: a.description,
             }))}
             value={attributes}
