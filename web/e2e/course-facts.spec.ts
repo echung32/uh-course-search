@@ -287,7 +287,7 @@ test("a whitespace/entity-only description difference is not a change", async ()
 
 test("normalizeDescription decodes entities and collapses whitespace", () => {
   expect(cf.normalizeDescription("  A&nbsp;&amp;\n\tB &lt;C&gt; &quot;D&quot; E&#39;s  ")).toBe(`A & B <C> "D" E's`);
-  // &amp; decodes last: an escaped entity stays literal.
+  // Decode one layer so an escaped entity stays literal.
   expect(cf.normalizeDescription("&amp;lt;")).toBe("&lt;");
   expect(cf.normalizeDescription("a b")).not.toBe(cf.normalizeDescription("a c"));
   // Typographic named and numeric entities (Banner emits them; crseavail sends the characters).

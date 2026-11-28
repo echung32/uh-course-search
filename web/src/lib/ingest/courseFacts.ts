@@ -17,6 +17,7 @@
  * fallback (rejected unit, breaker trip, courses absent from a response) goes to
  * the run's `log`, ungated; `[CA]` (logCa) carries only the per-call chatter.
  */
+import { decodeBannerText } from "../bannerText";
 import {
   establishSession,
   getCatalogDetails,
@@ -125,34 +126,11 @@ const pastDeadline = (d?: number) => d !== undefined && Date.now() > d;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Description text for change detection: HTML entities decoded (`&amp;` last,
- * so `&amp;lt;` stays `&lt;`), every whitespace run collapsed to one space,
- * trimmed. Stored text is often Banner-parsed while crseavail's is raw, so a
- * plain `!==` would flag formatting-only differences as changes.
+ * Compare Banner-parsed and raw crseavail descriptions independent of HTML
+ * character references, line breaks and spacing.
  */
-const NAMED_ENTITIES: Record<string, string> = {
-  lsquo: "\u2018",
-  rsquo: "\u2019",
-  ldquo: "\u201c",
-  rdquo: "\u201d",
-  ndash: "\u2013",
-  mdash: "\u2014",
-  hellip: "\u2026",
-};
-
 export function normalizeDescription(s: string): string {
-  return s
-    .replace(/&(lsquo|rsquo|ldquo|rdquo|ndash|mdash|hellip);/g, (_, n: string) => NAMED_ENTITIES[n])
-    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
+  return decodeBannerText(s).replace(/\s+/g, " ").trim();
 }
 
 function envCap(): number {

@@ -1,3 +1,4 @@
+import { decodeBannerText } from "@/lib/bannerText";
 import { useState } from "react";
 import {
   ChevronDown,
@@ -127,8 +128,8 @@ function SectionRow({
       {showCampus && (
         <TableCell className="text-sm text-muted-foreground">
           {section.campusDescription ? (
-            <HintButton hint={section.campusDescription} className="cursor-help underline decoration-dotted underline-offset-2">
-              {abbreviateCampus(section.campusDescription)}
+            <HintButton hint={decodeBannerText(section.campusDescription)} className="cursor-help underline decoration-dotted underline-offset-2">
+              {abbreviateCampus(decodeBannerText(section.campusDescription))}
             </HintButton>
           ) : (
             "—"
@@ -137,14 +138,14 @@ function SectionRow({
       )}
       <TableCell className="text-center">{section.sequenceNumber}</TableCell>
       <TableCell>
-        <span className="text-sm">{section.courseTitle}</span>
+        <span className="text-sm">{decodeBannerText(section.courseTitle)}</span>
       </TableCell>
       <TableCell className="text-center">
         {section.creditHours ?? section.creditHourLow ?? "—"}
       </TableCell>
       <TableCell>
         {primaryFaculty?.displayName ? (
-          <span className="text-sm">{primaryFaculty.displayName}</span>
+          <span className="text-sm">{decodeBannerText(primaryFaculty.displayName)}</span>
         ) : (
           <span className="text-muted-foreground text-sm">TBA</span>
         )}
@@ -171,7 +172,7 @@ function SectionRow({
         ) : (
           <div className="flex flex-wrap gap-1">
             {sortAttributes(section.sectionAttributes).map((a, i) => (
-              <HintButton key={`${a.code}-${i}`} hint={a.description}
+              <HintButton key={`${a.code}-${i}`} hint={decodeBannerText(a.description)}
                 className={cn(badgeVariants({ variant: "outline" }), "cursor-help", FAMILY_BADGE_CLASS[attributeFamily(a.code)])}>
                 {a.code}
               </HintButton>

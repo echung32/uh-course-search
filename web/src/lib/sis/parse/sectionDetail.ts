@@ -4,19 +4,10 @@
  * structured data (or null when Banner shows a "No … information available"
  * placeholder). Samples in scripts/intercepted_calls.json.
  */
-
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ");
-}
+import { decodeBannerText } from "../../bannerText";
 
 function clean(s: string): string {
-  return decodeEntities(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  return decodeBannerText(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 }
 
 // ── restrictions ─────────────────────────────────────────────────────────────
@@ -90,7 +81,7 @@ export function parseSectionCrns(html: string): string[] | null {
 // ── syllabus ─────────────────────────────────────────────────────────────────
 export function parseSyllabus(html: string): string | null {
   const link = /<a[^>]*href="([^"]+)"/i.exec(html);
-  if (link) return link[1];
+  if (link) return decodeBannerText(link[1]);
   const text = clean(html);
   if (!text || /no syllabus information available/i.test(text)) return null;
   return text;

@@ -1,3 +1,4 @@
+import { decodeBannerText } from "@/lib/bannerText";
 import { useEffect, useState, Fragment } from "react";
 import { Loader2, ExternalLink, Code } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -363,7 +364,7 @@ export function SectionDetails({
               {section.faculty.map((f) => (
                 <li key={f.bannerId || f.displayName} className="rounded-md border p-2">
                   <div className="font-medium">
-                    {f.displayName ?? "—"}
+                    {decodeBannerText(f.displayName ?? "—")}
                     {f.primaryIndicator && (
                       <span className="ml-1 text-xs font-normal text-muted-foreground">
                         (primary)

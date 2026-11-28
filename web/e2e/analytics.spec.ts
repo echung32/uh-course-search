@@ -120,6 +120,15 @@ test("page: analytics dashboard renders the chart sections", async ({ page }) =>
   ).toBeVisible({ timeout: 10000 });
 });
 
+test("delivery-mode legend combines encoded and plain schedule labels", async ({ page }) => {
+  await page.goto("/analytics?range=all");
+  const chart = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Delivery-mode shift", exact: true }),
+  }).last();
+  await expect(chart.getByText("Lecture & Lab Instruction", { exact: true })).toBeVisible();
+  await expect(chart.getByText(/&amp;/)).toHaveCount(0);
+});
+
 test("page: charts are grouped under labelled filter bars", async ({ page }) => {
   await page.goto("/analytics");
   const trends = page.getByRole("region", { name: "Trends over time" });

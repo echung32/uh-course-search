@@ -1,3 +1,4 @@
+import { decodeBannerText } from "@/lib/bannerText";
 import type { ReactNode } from "react";
 import { CalendarDays } from "lucide-react";
 import { TableCell } from "@/components/ui/table";
@@ -34,7 +35,7 @@ export function ScheduleCells({
   const ordered = orderMeetings(meetings);
   const lines = ordered.map((mt) => {
     const time = formatTimeRange(mt.beginTime, mt.endTime);
-    const location = formatMeetingLocation(mt);
+    const location = decodeBannerText(formatMeetingLocation(mt));
     return {
       days: time === null ? "" : formatDays(mt),
       // No set time: an online meeting is asynchronous (—); anything else is

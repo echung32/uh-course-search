@@ -1,3 +1,4 @@
+import { decodeBannerText } from "@/lib/bannerText";
 import { Fragment, useEffect, useState } from "react";
 import { Check, Link2, Loader2 } from "lucide-react";
 import {
@@ -76,7 +77,7 @@ function HeaderFacts({ section }: { section: CourseSection }) {
         </Badge>
         <span className="text-muted-foreground">Section {section.sequenceNumber}</span>
         {section.campusDescription && (
-          <span className="text-muted-foreground">{section.campusDescription}</span>
+          <span className="text-muted-foreground">{decodeBannerText(section.campusDescription)}</span>
         )}
         {credits != null && (
           <span className="text-muted-foreground">
@@ -84,7 +85,7 @@ function HeaderFacts({ section }: { section: CourseSection }) {
           </span>
         )}
         {section.scheduleTypeDescription && (
-          <span className="text-muted-foreground">{section.scheduleTypeDescription}</span>
+          <span className="text-muted-foreground">{decodeBannerText(section.scheduleTypeDescription)}</span>
         )}
       </div>
 
@@ -99,7 +100,7 @@ function HeaderFacts({ section }: { section: CourseSection }) {
           <TooltipProvider delayDuration={150}>
             <div className="flex flex-wrap gap-1">
               {sortAttributes(section.sectionAttributes).map((a, i) => (
-                <HintButton key={`${a.code}-${i}`} hint={a.description}
+                <HintButton key={`${a.code}-${i}`} hint={decodeBannerText(a.description)}
                   className={cn(badgeVariants({ variant: "outline" }), "cursor-help", FAMILY_BADGE_CLASS[attributeFamily(a.code)])}>
                   {a.code}
                 </HintButton>
@@ -179,7 +180,7 @@ function MeetingsTable({ meetings }: { meetings: MeetingTime[] }) {
   const rows = meetings.map((mt) => [
     formatDays(mt) || "—",
     formatTimeRange(mt),
-    formatLocation(mt),
+    decodeBannerText(formatLocation(mt)),
     formatDateRange(mt),
   ]);
   const headers = ["Days", "Time", "Location", "Dates"];
@@ -270,7 +271,7 @@ export function SectionDialog({ term, crn, onSelectCrn, onClose, restoreFocus }:
                 {section ? section.subjectCourse : `CRN ${crn ?? ""}`}
               </DialogTitle>
               <DialogDescription>
-                {section ? section.courseTitle : "Section details"}
+                {section ? decodeBannerText(section.courseTitle) : "Section details"}
               </DialogDescription>
             </div>
             <CopyLinkButton />

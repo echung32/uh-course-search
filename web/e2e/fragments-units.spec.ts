@@ -1,6 +1,8 @@
 // Node-only unit tests for the per-fragment DB writers and migration 0017.
 import { test, expect } from "@playwright/test";
 import { freshSearchDb, type FreshSearchDb } from "./sqlite-fixture";
+import { getCourseCatalog } from "../src/lib/db/queries";
+import { parseCourseDescription } from "../src/lib/sis/parse/text";
 import type { D1Like, D1PreparedStatement } from "../src/lib/db/types";
 import {
   upsertSectionRestrictions,
@@ -41,6 +43,20 @@ const facts: CourseFacts = {
   creditBreakdown: { lecture: 3 },
   description: null,
 };
+
+test("catalog text decodes once for both Banner and crseavail", async () => {
+  f = freshSearchDb();
+  const encoded = "Hawai&#x2BB;i &amp; the literal &amp;lt;";
+  const expected = "Hawaiʻi & the literal &lt;";
+  const read = () => getCourseCatalog(f.db, key.term, key.campus, key.subject, key.courseNumber);
+
+  await upsertCourseFacts(f.db, key, { ...facts, description: encoded }, "crseavail", 1);
+  expect((await read())?.description).toBe(expected);
+
+  const description = parseCourseDescription(`<p>${encoded}</p>`);
+  await upsertCourseFacts(f.db, key, { ...facts, description }, "banner", 2);
+  expect((await read())?.description).toBe(expected);
+});
 
 test("0017 backfills fragment timestamps only for fragments that were fetched", () => {
   f = freshSearchDb({ upTo: "0016" });

@@ -14,6 +14,7 @@ import type {
 } from "@/lib/sis/types";
 import type { D1Like } from "./types";
 import type { CourseKey } from "./upsert";
+import { decodeBannerText } from "@/lib/bannerText";
 import { campusDescriptionForCode } from "@/lib/campuses";
 import { rowToCourseSection } from "./mappers";
 
@@ -328,7 +329,7 @@ export async function getCourseCatalog(
   const row = await db
     .prepare(
       `SELECT college_code, college_name, department, department_code,
-              grading_modes, schedule_types, credit_breakdown,
+              grading_modes, schedule_types, credit_breakdown, facts_source,
               description, prerequisites, corequisites
          FROM course
          WHERE term = ? AND campus_description = ? AND subject = ? AND course_number = ?`
@@ -339,6 +340,7 @@ export async function getCourseCatalog(
       college_name: string | null;
       department: string | null;
       department_code: string | null;
+      facts_source: string | null;
       grading_modes: string | null;
       schedule_types: string | null;
       credit_breakdown: string | null;
@@ -355,6 +357,11 @@ export async function getCourseCatalog(
       return [];
     }
   };
+  // crseavail stores these text fields directly. Banner catalog fragments
+  // already went through the HTML parser before storage.
+  const fromCrseavail = row.facts_source === "crseavail";
+  const gradingModes = parseArr(row.grading_modes);
+  const scheduleTypes = parseArr(row.schedule_types);
   return {
     term,
     campusDescription,
@@ -364,12 +371,12 @@ export async function getCourseCatalog(
     collegeName: row.college_name,
     department: row.department,
     departmentCode: row.department_code,
-    gradingModes: parseArr(row.grading_modes),
-    scheduleTypes: parseArr(row.schedule_types),
+    gradingModes: fromCrseavail ? gradingModes.map(decodeBannerText) : gradingModes,
+    scheduleTypes: fromCrseavail ? scheduleTypes.map(decodeBannerText) : scheduleTypes,
     creditBreakdown: row.credit_breakdown
       ? JSON.parse(row.credit_breakdown)
       : null,
-    description: row.description,
+    description: fromCrseavail && row.description ? decodeBannerText(row.description) : row.description,
     prerequisites: row.prerequisites,
     corequisites: row.corequisites,
   };

@@ -14,6 +14,7 @@
  *     <span id="courseDisplay">111</span>                         ← catalog number (what search matches)
  *   <span class="status-bold">Title:</span><span id="courseTitle">Introduction to Computer Science I</span>
  */
+import { decodeBannerText } from "../../bannerText";
 
 export interface ClassDetails {
   /** CRN echoed back by Banner — confirms the section exists. */
@@ -30,14 +31,7 @@ function byId(html: string, id: string): string | null {
   const re = new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)</`, "i");
   const m = re.exec(html);
   if (!m) return null;
-  return m[1]
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
+  return decodeBannerText(m[1]).replace(/\s+/g, " ").trim();
 }
 
 /**

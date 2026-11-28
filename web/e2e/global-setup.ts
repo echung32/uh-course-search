@@ -102,6 +102,7 @@ SECTIONS[4].sectionAttributes = [
   { code: "WI", description: "Writing Intensive" },
 ]; // ICS 311 sec 001 — Focus (WI only)
 
+SECTIONS[3].scheduleTypeDescription = "Lecture &amp; Lab Instruction";
 SECTIONS[3].waitCapacity = 5;
 SECTIONS[3].waitCount = 2;
 SECTIONS[3].waitAvailable = 3;
@@ -120,7 +121,7 @@ SECTIONS[3].meetingsFaculty = [
       startDate: "08/25/2025",
       endDate: "12/12/2025",
       building: "KELLER",
-      buildingDescription: "Keller Hall",
+      buildingDescription: "Pacific Ocean Science &amp; Tech",
       campus: null,
       campusDescription: null,
       room: "101",
@@ -534,8 +535,8 @@ export default async function globalSetup() {
   // A campus in the universe (so it appears in pickers) but with no ICS 1110
   // rows, so the enrollment picker greys it out as "no data for this course".
   tfs.run("202710", "campus", "Kapiolani Community College", 5, 100, 140, 5, 3);
-  tfs.run("202610", "schedule_type", "Lecture", 2, 50, 80, 2, 5);
-  tfs.run("202710", "schedule_type", "Lecture", 2, 70, 80, 2, 8);
+  tfs.run("202610", "schedule_type", "Lecture & Lab Instruction", 2, 50, 80, 2, 5);
+  tfs.run("202710", "schedule_type", "Lecture &amp; Lab Instruction", 2, 70, 80, 2, 8);
   tfs.run("202710", "schedule_type", "Online", 1, 39, 40, 1, 12);
 
   // Meeting heatmap fixture: ICS-style MWF 09:00 + a TuTh 13:00 at Manoa for

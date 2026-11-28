@@ -6635,6 +6635,7 @@ __metadata:
     clsx: "npm:^2.1.1"
     cmdk: "npm:^1.1.1"
     dagre: "npm:^0.8.5"
+    entities: "npm:^6.0.0"
     lucide-react: "npm:^0.511.0"
     node-html-parser: "npm:^7.0.1"
     nuqs: "npm:^2.8.9"

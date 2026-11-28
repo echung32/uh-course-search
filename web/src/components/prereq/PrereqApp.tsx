@@ -6,6 +6,7 @@
  * All four inputs live in the URL (nuqs) so a view is shareable. Theme-aware
  * (follows the app's .dark class via React Flow's colorMode).
  */
+import { decodeBannerText } from "@/lib/bannerText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
@@ -192,7 +193,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
   }, [course, campus, direction, depth]);
 
   const campusOptions: ComboboxOption[] = useMemo(
-    () => campuses.map((c) => ({ value: c, label: c })),
+    () => campuses.map((c) => ({ value: c, label: decodeBannerText(c) })),
     [campuses]
   );
 
@@ -205,7 +206,12 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
       type: "course",
       ariaRole: "button",
       position: { x: pos.get(n.id)?.x ?? 0, y: pos.get(n.id)?.y ?? 0 },
-      data: { code: displayCode(n), title: n.title, offered: n.offered, isRoot: n.id === root },
+      data: {
+        code: displayCode(n),
+        title: n.title && decodeBannerText(n.title),
+        offered: n.offered,
+        isRoot: n.id === root,
+      },
     }));
 
     // An edge is an OR-alternative when its (to, groupIndex) bucket holds more

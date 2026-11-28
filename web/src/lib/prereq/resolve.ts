@@ -11,6 +11,7 @@
  * AND-ed. prereqOffered marks whether the referenced course is offered this
  * term/campus (false = dangling node, still emitted so a pathway never breaks).
  */
+import { decodeBannerText } from "../bannerText";
 import type { ParsedPrereqs } from "./parse";
 
 /** Normalize a Banner subject description for matching: decode HTML entities
@@ -18,15 +19,7 @@ import type { ParsedPrereqs } from "./parse";
  *  parsed prereq text is decoded — "&"), then collapse internal whitespace and
  *  trim, so both sides compare equal. */
 export function normalizeSubjectDescription(s: string): string {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return decodeBannerText(s).replace(/\s+/g, " ").trim();
 }
 
 export interface ResolvedEdge {

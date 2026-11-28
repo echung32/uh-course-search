@@ -14,6 +14,7 @@
  *       <div class="indent-left">Laboratory  LAB<br/>Lecture  LEC<br/>Lecture/Discussion  LED</div>
  *   <span class="indent-left">Credit Hours:</span><span class="credit-hours-direction">4  </span>
  */
+import { decodeBannerText } from "../../bannerText";
 
 export interface CatalogDetails {
   collegeCode: string | null; // "14"
@@ -25,17 +26,6 @@ export interface CatalogDetails {
   creditBreakdown: { creditHours: number | null };
 }
 
-/** Minimal HTML entity decode for the entities Banner actually emits. */
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ");
-}
-
 /**
  * Decode entities and flatten line breaks + indentation to a single space, but
  * PRESERVE internal multi-space runs — Banner delimits a value from its trailing
@@ -43,7 +33,7 @@ function decodeEntities(s: string): string {
  * all whitespace would destroy the delimiter splitTrailingCode relies on.
  */
 function clean(s: string): string {
-  return decodeEntities(s).replace(/\r?\n\s*/g, " ").trim();
+  return decodeBannerText(s).replace(/\r?\n\s*/g, " ").trim();
 }
 
 /** Text of the first `<span>…</span>` after a `status-bold` label. */
