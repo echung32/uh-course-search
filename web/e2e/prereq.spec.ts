@@ -355,8 +355,9 @@ test("read-path: /api/prereqs returns the ICS 311 → 211 → 111 chain", async 
 
 test("read-path: /prereqs page renders the canvas", async ({ page }) => {
   await page.goto("/prereqs?course=ICS311&campus=" + encodeURIComponent("University of Hawaii at Manoa"));
-  await expect(page.getByTestId("prereq-canvas")).toBeVisible();
-  await expect(page.getByText("ICS 311")).toBeVisible({ timeout: 10000 });
+  const canvas = page.getByTestId("prereq-canvas");
+  await expect(canvas).toBeVisible();
+  await expect(canvas.getByText("ICS 311", { exact: true })).toBeVisible({ timeout: 10000 });
 });
 
 // ---------------------------------------------------------------------------
