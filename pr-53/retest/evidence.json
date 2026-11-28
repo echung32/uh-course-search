@@ -1,0 +1,923 @@
+{
+  "axeVersion": "4.14.0",
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa"
+  ],
+  "engines": [
+    {
+      "engine": "Chromium",
+      "version": "148.0.7778.96",
+      "device": "Pixel 7",
+      "geometry": [
+        {
+          "route": "/",
+          "width": 320,
+          "height": 640,
+          "document": 320,
+          "available": 320,
+          "navigationRight": 264,
+          "themeRight": 308
+        },
+        {
+          "route": "/",
+          "width": 375,
+          "height": 667,
+          "document": 375,
+          "available": 375,
+          "navigationRight": 319,
+          "themeRight": 363
+        },
+        {
+          "route": "/",
+          "width": 390,
+          "height": 844,
+          "document": 390,
+          "available": 390,
+          "navigationRight": 334,
+          "themeRight": 378
+        },
+        {
+          "route": "/",
+          "width": 412,
+          "height": 915,
+          "document": 412,
+          "available": 412,
+          "navigationRight": 356,
+          "themeRight": 400
+        },
+        {
+          "route": "/",
+          "width": 768,
+          "height": 1024,
+          "document": 768,
+          "available": 768,
+          "navigationRight": 518,
+          "themeRight": 744
+        },
+        {
+          "route": "/",
+          "width": 844,
+          "height": 390,
+          "document": 844,
+          "available": 844,
+          "navigationRight": 518,
+          "themeRight": 820
+        },
+        {
+          "route": "/",
+          "width": 1280,
+          "height": 800,
+          "document": 1280,
+          "available": 1280,
+          "navigationRight": 518,
+          "themeRight": 1256
+        },
+        {
+          "route": "/analytics",
+          "width": 320,
+          "height": 640,
+          "document": 320,
+          "available": 320,
+          "navigationRight": 264,
+          "themeRight": 308,
+          "endTerm": {
+            "right": 287,
+            "panelRight": 304
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 375,
+          "height": 667,
+          "document": 375,
+          "available": 375,
+          "navigationRight": 319,
+          "themeRight": 363,
+          "endTerm": {
+            "right": 342,
+            "panelRight": 359
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 390,
+          "height": 844,
+          "document": 390,
+          "available": 390,
+          "navigationRight": 334,
+          "themeRight": 378,
+          "endTerm": {
+            "right": 357,
+            "panelRight": 374
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 412,
+          "height": 915,
+          "document": 412,
+          "available": 412,
+          "navigationRight": 356,
+          "themeRight": 400,
+          "endTerm": {
+            "right": 379,
+            "panelRight": 396
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 768,
+          "height": 1024,
+          "document": 768,
+          "available": 768,
+          "navigationRight": 519,
+          "themeRight": 744,
+          "endTerm": {
+            "right": 401,
+            "panelRight": 744
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 844,
+          "height": 390,
+          "document": 844,
+          "available": 844,
+          "navigationRight": 519,
+          "themeRight": 820,
+          "endTerm": {
+            "right": 401,
+            "panelRight": 820
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 1280,
+          "height": 800,
+          "document": 1280,
+          "available": 1280,
+          "navigationRight": 519,
+          "themeRight": 1256,
+          "endTerm": {
+            "right": 401,
+            "panelRight": 1256
+          }
+        },
+        {
+          "route": "/prereqs",
+          "width": 320,
+          "height": 640,
+          "document": 320,
+          "available": 320,
+          "navigationRight": 264,
+          "themeRight": 308
+        },
+        {
+          "route": "/prereqs",
+          "width": 375,
+          "height": 667,
+          "document": 375,
+          "available": 375,
+          "navigationRight": 319,
+          "themeRight": 363
+        },
+        {
+          "route": "/prereqs",
+          "width": 390,
+          "height": 844,
+          "document": 390,
+          "available": 390,
+          "navigationRight": 334,
+          "themeRight": 378
+        },
+        {
+          "route": "/prereqs",
+          "width": 412,
+          "height": 915,
+          "document": 412,
+          "available": 412,
+          "navigationRight": 356,
+          "themeRight": 400
+        },
+        {
+          "route": "/prereqs",
+          "width": 768,
+          "height": 1024,
+          "document": 768,
+          "available": 768,
+          "navigationRight": 518,
+          "themeRight": 744
+        },
+        {
+          "route": "/prereqs",
+          "width": 844,
+          "height": 390,
+          "document": 844,
+          "available": 844,
+          "navigationRight": 518,
+          "themeRight": 820
+        },
+        {
+          "route": "/prereqs",
+          "width": 1280,
+          "height": 800,
+          "document": 1280,
+          "available": 1280,
+          "navigationRight": 518,
+          "themeRight": 1256
+        },
+        {
+          "route": "/mcp",
+          "width": 320,
+          "height": 640,
+          "document": 320,
+          "available": 320,
+          "navigationRight": 264,
+          "themeRight": 308
+        },
+        {
+          "route": "/mcp",
+          "width": 375,
+          "height": 667,
+          "document": 375,
+          "available": 375,
+          "navigationRight": 319,
+          "themeRight": 363
+        },
+        {
+          "route": "/mcp",
+          "width": 390,
+          "height": 844,
+          "document": 390,
+          "available": 390,
+          "navigationRight": 334,
+          "themeRight": 378
+        },
+        {
+          "route": "/mcp",
+          "width": 412,
+          "height": 915,
+          "document": 412,
+          "available": 412,
+          "navigationRight": 356,
+          "themeRight": 400
+        },
+        {
+          "route": "/mcp",
+          "width": 768,
+          "height": 1024,
+          "document": 768,
+          "available": 768,
+          "navigationRight": 516,
+          "themeRight": 744
+        },
+        {
+          "route": "/mcp",
+          "width": 844,
+          "height": 390,
+          "document": 844,
+          "available": 844,
+          "navigationRight": 516,
+          "themeRight": 820
+        },
+        {
+          "route": "/mcp",
+          "width": 1280,
+          "height": 800,
+          "document": 1280,
+          "available": 1280,
+          "navigationRight": 516,
+          "themeRight": 1256
+        }
+      ],
+      "scans": [
+        {
+          "label": "/ light",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/ dark",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/analytics light",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/analytics dark",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/prereqs light",
+          "passes": 24,
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/prereqs dark",
+          "passes": 24,
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/mcp light",
+          "passes": 21,
+          "incomplete": [],
+          "violations": []
+        },
+        {
+          "label": "/mcp dark",
+          "passes": 21,
+          "incomplete": [],
+          "violations": []
+        },
+        {
+          "label": "empty results",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "section dialog",
+          "passes": 24,
+          "incomplete": [
+            "aria-hidden-focus"
+          ],
+          "violations": []
+        },
+        {
+          "label": "two attributes selected",
+          "passes": 31,
+          "incomplete": [
+            "aria-valid-attr-value",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "freshness window hint",
+          "passes": 23,
+          "incomplete": [
+            "aria-hidden-focus",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "Course Search expanded catalog details",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "Course Search multiple meeting times",
+          "passes": 26,
+          "incomplete": [
+            "aria-hidden-focus",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "Prerequisite Explorer relationship descriptions",
+          "passes": 26,
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "MCP guide enlarged text",
+          "passes": 21,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "Mobile navigation expanded",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        }
+      ],
+      "interactions": [
+        "Settled empty and populated counts in status region, input focus retained",
+        "Keyboard row disclosure and touch attribute hint work independently",
+        "Section dialog restores opener and deep-link fallback",
+        "Both saved attribute selections exposed",
+        "Touch can inspect freshness details",
+        "Enter and Space recenter graph and focus its new root",
+        "All four routes reached through mobile menu by touch; Escape closes menu and restores keyboard focus"
+      ],
+      "textSpacing": {
+        "document": 320,
+        "available": 320,
+        "navigationRight": 264,
+        "themeRight": 308
+      },
+      "inlineDetails": {
+        "panel": 282,
+        "scrollRegion": 286
+      },
+      "multiMeetingDialog": {
+        "viewport": 318,
+        "content": 318
+      },
+      "enlargedMcp": {
+        "box": 254,
+        "content": 254,
+        "document": 320,
+        "page": 320
+      }
+    },
+    {
+      "engine": "WebKit",
+      "version": "26.4",
+      "device": "iPhone 13",
+      "geometry": [
+        {
+          "route": "/",
+          "width": 320,
+          "height": 640,
+          "document": 320,
+          "available": 320,
+          "navigationRight": 264,
+          "themeRight": 308
+        },
+        {
+          "route": "/",
+          "width": 375,
+          "height": 667,
+          "document": 375,
+          "available": 375,
+          "navigationRight": 319,
+          "themeRight": 363
+        },
+        {
+          "route": "/",
+          "width": 390,
+          "height": 844,
+          "document": 390,
+          "available": 390,
+          "navigationRight": 334,
+          "themeRight": 378
+        },
+        {
+          "route": "/",
+          "width": 412,
+          "height": 915,
+          "document": 412,
+          "available": 412,
+          "navigationRight": 356,
+          "themeRight": 400
+        },
+        {
+          "route": "/",
+          "width": 768,
+          "height": 1024,
+          "document": 768,
+          "available": 768,
+          "navigationRight": 517,
+          "themeRight": 744
+        },
+        {
+          "route": "/",
+          "width": 844,
+          "height": 390,
+          "document": 844,
+          "available": 844,
+          "navigationRight": 517,
+          "themeRight": 820
+        },
+        {
+          "route": "/",
+          "width": 1280,
+          "height": 800,
+          "document": 1280,
+          "available": 1280,
+          "navigationRight": 517,
+          "themeRight": 1256
+        },
+        {
+          "route": "/analytics",
+          "width": 320,
+          "height": 640,
+          "document": 320,
+          "available": 320,
+          "navigationRight": 264,
+          "themeRight": 308,
+          "endTerm": {
+            "right": 287,
+            "panelRight": 304
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 375,
+          "height": 667,
+          "document": 375,
+          "available": 375,
+          "navigationRight": 319,
+          "themeRight": 363,
+          "endTerm": {
+            "right": 342,
+            "panelRight": 359
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 390,
+          "height": 844,
+          "document": 390,
+          "available": 390,
+          "navigationRight": 334,
+          "themeRight": 378,
+          "endTerm": {
+            "right": 357,
+            "panelRight": 374
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 412,
+          "height": 915,
+          "document": 412,
+          "available": 412,
+          "navigationRight": 356,
+          "themeRight": 400,
+          "endTerm": {
+            "right": 379,
+            "panelRight": 396
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 768,
+          "height": 1024,
+          "document": 768,
+          "available": 768,
+          "navigationRight": 519,
+          "themeRight": 744,
+          "endTerm": {
+            "right": 401,
+            "panelRight": 744
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 844,
+          "height": 390,
+          "document": 844,
+          "available": 844,
+          "navigationRight": 519,
+          "themeRight": 820,
+          "endTerm": {
+            "right": 401,
+            "panelRight": 820
+          }
+        },
+        {
+          "route": "/analytics",
+          "width": 1280,
+          "height": 800,
+          "document": 1280,
+          "available": 1280,
+          "navigationRight": 519,
+          "themeRight": 1256,
+          "endTerm": {
+            "right": 401,
+            "panelRight": 1256
+          }
+        },
+        {
+          "route": "/prereqs",
+          "width": 320,
+          "height": 640,
+          "document": 320,
+          "available": 320,
+          "navigationRight": 264,
+          "themeRight": 308
+        },
+        {
+          "route": "/prereqs",
+          "width": 375,
+          "height": 667,
+          "document": 375,
+          "available": 375,
+          "navigationRight": 319,
+          "themeRight": 363
+        },
+        {
+          "route": "/prereqs",
+          "width": 390,
+          "height": 844,
+          "document": 390,
+          "available": 390,
+          "navigationRight": 334,
+          "themeRight": 378
+        },
+        {
+          "route": "/prereqs",
+          "width": 412,
+          "height": 915,
+          "document": 412,
+          "available": 412,
+          "navigationRight": 356,
+          "themeRight": 400
+        },
+        {
+          "route": "/prereqs",
+          "width": 768,
+          "height": 1024,
+          "document": 768,
+          "available": 768,
+          "navigationRight": 518,
+          "themeRight": 744
+        },
+        {
+          "route": "/prereqs",
+          "width": 844,
+          "height": 390,
+          "document": 844,
+          "available": 844,
+          "navigationRight": 518,
+          "themeRight": 820
+        },
+        {
+          "route": "/prereqs",
+          "width": 1280,
+          "height": 800,
+          "document": 1280,
+          "available": 1280,
+          "navigationRight": 518,
+          "themeRight": 1256
+        },
+        {
+          "route": "/mcp",
+          "width": 320,
+          "height": 640,
+          "document": 320,
+          "available": 320,
+          "navigationRight": 264,
+          "themeRight": 308
+        },
+        {
+          "route": "/mcp",
+          "width": 375,
+          "height": 667,
+          "document": 375,
+          "available": 375,
+          "navigationRight": 319,
+          "themeRight": 363
+        },
+        {
+          "route": "/mcp",
+          "width": 390,
+          "height": 844,
+          "document": 390,
+          "available": 390,
+          "navigationRight": 334,
+          "themeRight": 378
+        },
+        {
+          "route": "/mcp",
+          "width": 412,
+          "height": 915,
+          "document": 412,
+          "available": 412,
+          "navigationRight": 356,
+          "themeRight": 400
+        },
+        {
+          "route": "/mcp",
+          "width": 768,
+          "height": 1024,
+          "document": 768,
+          "available": 768,
+          "navigationRight": 516,
+          "themeRight": 744
+        },
+        {
+          "route": "/mcp",
+          "width": 844,
+          "height": 390,
+          "document": 844,
+          "available": 844,
+          "navigationRight": 516,
+          "themeRight": 820
+        },
+        {
+          "route": "/mcp",
+          "width": 1280,
+          "height": 800,
+          "document": 1280,
+          "available": 1280,
+          "navigationRight": 516,
+          "themeRight": 1256
+        }
+      ],
+      "scans": [
+        {
+          "label": "/ light",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/ dark",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/analytics light",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/analytics dark",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/prereqs light",
+          "passes": 24,
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/prereqs dark",
+          "passes": 24,
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "/mcp light",
+          "passes": 21,
+          "incomplete": [],
+          "violations": []
+        },
+        {
+          "label": "/mcp dark",
+          "passes": 21,
+          "incomplete": [],
+          "violations": []
+        },
+        {
+          "label": "empty results",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "section dialog",
+          "passes": 24,
+          "incomplete": [
+            "aria-hidden-focus"
+          ],
+          "violations": []
+        },
+        {
+          "label": "two attributes selected",
+          "passes": 31,
+          "incomplete": [
+            "aria-valid-attr-value",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "freshness window hint",
+          "passes": 23,
+          "incomplete": [
+            "aria-hidden-focus",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "Course Search expanded catalog details",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "Course Search multiple meeting times",
+          "passes": 26,
+          "incomplete": [
+            "aria-hidden-focus",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "Prerequisite Explorer relationship descriptions",
+          "passes": 26,
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "MCP guide enlarged text",
+          "passes": 21,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        },
+        {
+          "label": "Mobile navigation expanded",
+          "passes": 28,
+          "incomplete": [
+            "color-contrast"
+          ],
+          "violations": []
+        }
+      ],
+      "interactions": [
+        "Settled empty and populated counts in status region, input focus retained",
+        "Keyboard row disclosure and touch attribute hint work independently",
+        "Section dialog restores opener and deep-link fallback",
+        "Both saved attribute selections exposed",
+        "Touch can inspect freshness details",
+        "Enter and Space recenter graph and focus its new root",
+        "All four routes reached through mobile menu by touch; Escape closes menu and restores keyboard focus"
+      ],
+      "textSpacing": {
+        "document": 320,
+        "available": 320,
+        "navigationRight": 264,
+        "themeRight": 308
+      },
+      "inlineDetails": {
+        "panel": 282,
+        "scrollRegion": 286
+      },
+      "multiMeetingDialog": {
+        "viewport": 318,
+        "content": 318
+      },
+      "enlargedMcp": {
+        "box": 254,
+        "content": 254,
+        "document": 320,
+        "page": 320
+      }
+    }
+  ]
+}

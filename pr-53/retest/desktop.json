@@ -1,0 +1,83 @@
+{
+  "contrast": [
+    {
+      "theme": "light",
+      "feature": "open enrollment",
+      "foreground": [
+        0,
+        130,
+        54
+      ],
+      "background": [
+        255,
+        255,
+        255
+      ],
+      "contrast": 4.95
+    },
+    {
+      "theme": "light",
+      "feature": "unchecked switch",
+      "foreground": [
+        98,
+        116,
+        142
+      ],
+      "background": [
+        255,
+        255,
+        255
+      ],
+      "contrast": 4.76
+    },
+    {
+      "theme": "dark",
+      "feature": "open enrollment",
+      "foreground": [
+        5,
+        223,
+        114
+      ],
+      "background": [
+        2,
+        8,
+        23
+      ],
+      "contrast": 11.25
+    },
+    {
+      "theme": "dark",
+      "feature": "unchecked switch",
+      "foreground": [
+        144,
+        161,
+        185
+      ],
+      "background": [
+        2,
+        8,
+        23
+      ],
+      "contrast": 7.61
+    }
+  ],
+  "scans": [
+    {
+      "theme": "light",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "theme": "dark",
+      "violations": [],
+      "incomplete": []
+    }
+  ],
+  "hover": "Freshness tooltip remains open on pointer transfer and dismisses with Escape",
+  "enlarged": {
+    "available": 1280,
+    "width": 1280,
+    "endTermRight": 801,
+    "panelRight": 1232
+  }
+}
