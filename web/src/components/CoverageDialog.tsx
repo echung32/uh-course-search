@@ -9,10 +9,8 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Tooltip,
-  TooltipContent,
+  HintButton,
   TooltipProvider,
-  TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ALL_CAMPUSES } from "@/lib/campuses";
 import { cn } from "@/lib/utils";
@@ -82,7 +80,7 @@ function CoverageGrid({ detail }: { detail: CoverageDetail }) {
   // the term-level verified time; demote per-window synced_at to "last changed".
   if (mode === "backfill") {
     return (
-      <TooltipProvider delayDuration={200} disableHoverableContent>
+      <TooltipProvider delayDuration={200}>
         <div className="flex flex-wrap gap-1">
           {chunks.map((c) => {
             const { start, end } = windowRange(c, chunkSize, totalCount);
@@ -96,19 +94,11 @@ function CoverageGrid({ detail }: { detail: CoverageDetail }) {
                 ? `last changed ${relativeTime(oldest)}`
                 : `last changed: oldest ${relativeTime(oldest)}, newest ${relativeTime(newest)}`;
             return (
-              <Tooltip key={c.index}>
-                <TooltipTrigger asChild>
-                  <span
-                    className={cn(
-                      "h-3 w-3 rounded-[3px] border",
-                      bucketClass(verifiedBucket)
-                    )}
-                  />
-                </TooltipTrigger>
-                <TooltipContent>
-                  Sections {start}–{end} · {lastChanged}
-                </TooltipContent>
-              </Tooltip>
+              <HintButton key={c.index}
+                aria-label={`Sections ${start}–${end}`}
+                hint={`Sections ${start}–${end} · ${lastChanged}`}
+                className={cn("size-6 rounded border", bucketClass(verifiedBucket))}
+              />
             );
           })}
         </div>
@@ -119,30 +109,20 @@ function CoverageGrid({ detail }: { detail: CoverageDetail }) {
   // Page-cache: fixed grid; filled windows are cached, gaps are not.
   const byIndex = new Map(chunks.map((c) => [c.index, c]));
   return (
-    <TooltipProvider delayDuration={200} disableHoverableContent>
+    <TooltipProvider delayDuration={200}>
       <div className="flex flex-wrap gap-1">
         {Array.from({ length: totalChunks }).map((_, i) => {
           const start = i * chunkSize + 1;
           const end = Math.min((i + 1) * chunkSize, totalCount);
           const hit = byIndex.get(i);
           return (
-            <Tooltip key={i}>
-              <TooltipTrigger asChild>
-                <span
-                  className={cn(
-                    "h-3 w-3 rounded-[3px] border",
-                    hit
-                      ? "border-green-700/40 bg-green-500 dark:bg-green-600"
-                      : "border-border bg-muted"
-                  )}
-                />
-              </TooltipTrigger>
-              <TooltipContent>
-                {hit
-                  ? `Sections ${start}–${end} · fetched ${relativeTime(hit.fetchedAt ?? 0)}`
-                  : `Sections ${start}–${end} · not cached`}
-              </TooltipContent>
-            </Tooltip>
+            <HintButton key={i}
+              aria-label={`Sections ${start}–${end}`}
+              hint={hit
+                ? `Sections ${start}–${end} · fetched ${relativeTime(hit.fetchedAt ?? 0)}`
+                : `Sections ${start}–${end} · not cached`}
+              className={cn("size-6 rounded border", hit ? "border-green-700/40 bg-green-500 dark:bg-green-600" : "bg-muted")}
+            />
           );
         })}
       </div>
@@ -273,12 +253,12 @@ export function CoverageDialog({ params, summary }: CoverageDialogProps) {
           {isBackfill ? "Freshness" : `${summary.cachedCount.toLocaleString()} cached`}
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isBackfill ? "Data freshness" : "Cache coverage"}</DialogTitle>
           <DialogDescription>
             {isBackfill
-              ? `Each cell is one ${summary.chunkSize}-section window; color shows how recently the term was verified against Banner (last full sync); hover a window to see when its sections last changed${summary.isViewOnly ? ". This is a past, view-only term — a fixed snapshot" : ""}. Specific to the current sort and filters.`
+              ? `Each cell is one ${summary.chunkSize}-section window. Color shows when the term was last verified against Banner. Select a window to see when its sections last changed${summary.isViewOnly ? ". This is a past, view-only term — a fixed snapshot" : ""}. Specific to the current sort and filters.`
               : `Each cell is one ${summary.chunkSize}-section window fetched from the live SIS. Coverage is specific to the current sort and filters — changing either starts a fresh set of windows.`}
           </DialogDescription>
         </DialogHeader>

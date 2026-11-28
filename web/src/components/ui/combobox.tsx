@@ -139,10 +139,11 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[--radix-popover-trigger-width] p-0"
+        aria-label={searchPlaceholder}
+        className="w-(--radix-popover-trigger-width) max-w-[calc(100vw-1rem)] p-0"
         align="start"
       >
-        <Command shouldFilter={false}>
+        <Command label={searchPlaceholder} shouldFilter={false}>
           <CommandInput
             placeholder={searchPlaceholder}
             value={query}

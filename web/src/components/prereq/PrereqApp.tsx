@@ -6,7 +6,7 @@
  * All four inputs live in the URL (nuqs) so a view is shareable. Theme-aware
  * (follows the app's .dark class via React Flow's colorMode).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -15,6 +15,7 @@ import {
   Position,
   MarkerType,
   useNodesState,
+  useNodesInitialized,
   useEdgesState,
   type Node,
   type Edge,
@@ -42,7 +43,8 @@ type Direction = "prereqs" | "unlocks" | "both";
 
 // Edge colors chosen to read on both light and dark canvases.
 const REQ_COLOR = "#64748b"; // slate-500 — an all-required (AND) prerequisite
-const OR_COLOR = "#f59e0b"; // amber-500 — one of several alternatives (OR)
+const OR_COLOR = "#b45309"; // amber-700, visible on the light canvas
+const OR_COLOR_DARK = "#fbbf24";
 
 interface CourseNodeData {
   code: string;
@@ -81,6 +83,17 @@ function CourseNode({ data }: NodeProps) {
 }
 
 const nodeTypes = { course: CourseNode };
+
+// React Flow mounts nodes with visibility:hidden until it has measured them.
+function FocusRoot({ onReady }: { onReady: () => void }) {
+  const measured = useNodesInitialized();
+  useEffect(() => {
+    if (!measured) return;
+    const frame = requestAnimationFrame(onReady);
+    return () => cancelAnimationFrame(frame);
+  }, [measured, onReady]);
+  return null;
+}
 
 /** Masks the canvas while a graph is being fetched. A handful of node-shaped
  *  blocks loosely arranged like a DAG hints at what's loading in. */
@@ -138,6 +151,8 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
   const depth = Math.max(1, Math.min(6, q.depth));
 
   const [graph, setGraph] = useState<PrereqSubgraph | null>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  const keyboardRoot = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
   // Wall-clock ms for the most recent /api/prereqs fetch, shown beside the legend.
   const [loadMs, setLoadMs] = useState<number | null>(null);
@@ -163,13 +178,17 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
     setLoading(true);
     const start = performance.now();
     const params = new URLSearchParams({ course, campus, direction, depth: String(depth) });
-    fetch(`/api/prereqs?${params}`)
+    const controller = new AbortController();
+    fetch(`/api/prereqs?${params}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((g: PrereqSubgraph | null) => setGraph(g))
+      .then((g: PrereqSubgraph | null) => { if (!controller.signal.aborted) setGraph(g); })
+      .catch(() => { if (!controller.signal.aborted) setGraph(null); })
       .finally(() => {
+        if (controller.signal.aborted) return;
         setLoadMs(performance.now() - start);
         setLoading(false);
       });
+    return () => controller.abort();
   }, [course, campus, direction, depth]);
 
   const campusOptions: ComboboxOption[] = useMemo(
@@ -184,6 +203,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
     const computedNodes: Node[] = graph.nodes.map((n: GraphNode) => ({
       id: n.id,
       type: "course",
+      ariaRole: "button",
       position: { x: pos.get(n.id)?.x ?? 0, y: pos.get(n.id)?.y ?? 0 },
       data: { code: displayCode(n), title: n.title, offered: n.offered, isRoot: n.id === root },
     }));
@@ -195,11 +215,18 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
       const key = `${e.to}|${e.groupIndex}`;
       (altCounts.get(key) ?? altCounts.set(key, new Set()).get(key)!).add(e.altIndex);
     }
+    const names = new Map(graph.nodes.map((node) => [node.id, displayCode(node)]));
     const computedEdges: Edge[] = graph.edges.map((e: GraphEdge, i) => {
       const isOr = (altCounts.get(`${e.to}|${e.groupIndex}`)?.size ?? 0) > 1;
-      const color = isOr ? OR_COLOR : REQ_COLOR;
+      const color = isOr ? (colorMode === "dark" ? OR_COLOR_DARK : OR_COLOR) : REQ_COLOR;
+      const source = names.get(e.from) ?? e.from;
+      const target = names.get(e.to) ?? e.to;
+      const relationship = isOr
+        ? `${target}, requirement ${e.groupIndex + 1}, alternative ${e.altIndex + 1}: ${source}`
+        : `${target} requires ${source}`;
       return {
         id: `e${i}`,
+        ariaLabel: relationship,
         source: e.from,
         target: e.to,
         type: "smoothstep",
@@ -208,7 +235,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
       };
     });
     return { computedNodes, computedEdges };
-  }, [graph]);
+  }, [graph, colorMode]);
 
   // Controlled node/edge state so nodes are draggable (the user can untangle a
   // dense graph). Re-synced whenever a new graph is computed.
@@ -278,7 +305,20 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
         </div>
       </div>
 
-      <div className="h-[620px] overflow-hidden rounded-md border" data-testid="prereq-canvas">
+      <div ref={canvas} className="h-[620px] overflow-hidden rounded-md border" data-testid="prereq-canvas"
+        onKeyDownCapture={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          const target = event.target as HTMLElement;
+          const id = target.matches(".react-flow__node") ? target.dataset.id : null;
+          if (!id) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (id === course) return;
+          keyboardRoot.current = id;
+          document.getElementById("prereq-course")?.focus({ preventScroll: true });
+          setQ({ course: id });
+        }}
+      >
         {loading ? (
           <GraphSkeleton />
         ) : graph && graph.nodes.length > 0 ? (
@@ -297,6 +337,16 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
             minZoom={0.1}
             proOptions={{ hideAttribution: false }}
           >
+            <FocusRoot onReady={() => {
+              if (keyboardRoot.current !== course || graph.roots[0] !== course) return;
+              const root = canvas.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(course)}"]`);
+              if (!root || !nodes.find((node) => node.id === course)?.data.isRoot) return;
+              if (document.activeElement?.id === "prereq-course") {
+                root.focus();
+                if (document.activeElement !== root) return;
+              }
+              keyboardRoot.current = null;
+            }} />
             <Background />
             <Controls showInteractive={false} />
           </ReactFlow>
@@ -307,16 +357,25 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
         )}
       </div>
 
+      {!loading && computedEdges.length > 0 && (
+        <details className="rounded-md border px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium">Relationships in this graph</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {computedEdges.map((edge) => <li key={edge.id}>{edge.ariaLabel}</li>)}
+          </ul>
+        </details>
+      )}
+
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-6 border-t-2" style={{ borderColor: REQ_COLOR }} />
           required (all needed)
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-6 border-t-2 border-dashed" style={{ borderColor: OR_COLOR }} />
+          <span className="inline-block w-6 border-t-2 border-dashed" style={{ borderColor: colorMode === "dark" ? OR_COLOR_DARK : OR_COLOR }} />
           one of (alternatives)
         </span>
-        <span>Arrows point toward the course they unlock. Click a node to re-center; drag to rearrange.</span>
+        <span>Arrows point toward the course they unlock. Select a node to re-center. Drag to rearrange.</span>
         {loadMs != null && !loading && (
           <span className="ml-auto tabular-nums" title="Time to fetch this graph">
             loaded in {Math.round(loadMs)} ms

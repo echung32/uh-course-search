@@ -17,8 +17,8 @@ function hourLabel(h: number): string {
 }
 
 /**
- * Day-of-week × start-hour grid of class-meeting density. Pure CSS grid (Recharts
- * has no heatmap); each cell's blue intensity scales to the term's busiest slot.
+ * Day-of-week × start-hour grid of class-meeting density. Each cell shows its count and uses a
+ * blue shade relative to the term's busiest slot.
  * Rows are Mon–Fri always, plus weekend rows only when they carry data. The hour
  * span is derived from the data so a term with no 7am classes doesn't show an
  * empty 7am column.
@@ -55,66 +55,40 @@ export function MeetingHeatmap({ cells }: { cells: MeetingHeatCell[] }) {
     return <p className="text-sm text-muted-foreground">No meeting data for this term.</p>;
   }
 
-  // gridTemplateColumns: a label column + one per hour.
-  const cols = `2.5rem repeat(${hours.length}, minmax(0, 1fr))`;
+  const shades = [
+    "bg-blue-100 text-slate-950",
+    "bg-blue-300 text-slate-950",
+    "bg-blue-600 text-white",
+    "bg-blue-800 text-white",
+  ];
 
   return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[640px]">
-        {/* Header row: hour labels */}
-        <div className="grid gap-0.5" style={{ gridTemplateColumns: cols }}>
-          <div />
-          {hours.map((h) => (
-            <div key={h} className="pb-1 text-center text-[10px] text-muted-foreground tabular-nums">
-              {hourLabel(h)}
-            </div>
-          ))}
-        </div>
-        {days.map((day) => (
-          <div
-            key={day}
-            className="grid gap-0.5 py-0.5"
-            style={{ gridTemplateColumns: cols }}
-          >
-            <div className="flex items-center text-xs text-muted-foreground">
-              {DAY_LABELS[day]}
-            </div>
-            {hours.map((h) => {
-              const n = lookup.get(`${day}:${h}`) ?? 0;
-              const ratio = max > 0 ? n / max : 0;
-              // Empty slots read as the muted track; filled slots scale opacity.
-              const style = n
-                ? { backgroundColor: `rgba(37, 99, 235, ${0.12 + ratio * 0.88})` }
-                : undefined;
-              return (
-                <div
-                  key={h}
-                  title={`${DAY_LABELS[day]} ${hourLabel(h)} — ${n} ${n === 1 ? "class" : "classes"}`}
-                  className={
-                    "aspect-square rounded-[3px] " + (n ? "" : "bg-muted")
-                  }
-                  style={style}
-                />
-              );
-            })}
-          </div>
-        ))}
-        {/* Legend */}
-        <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-          <span>Fewer</span>
-          <div className="flex gap-0.5">
-            {[0.12, 0.34, 0.56, 0.78, 1].map((o) => (
-              <span
-                key={o}
-                className="inline-block size-3 rounded-[2px]"
-                style={{ backgroundColor: `rgba(37, 99, 235, ${o})` }}
-              />
+    <div>
+      <div role="region" aria-label="Meeting counts by day and start hour" tabIndex={0}
+        className="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
+        <table className="w-full border-separate border-spacing-0.5 text-center text-xs tabular-nums">
+          <caption className="sr-only">Class meetings by day of week and start hour</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="text-left">Day</th>
+              {hours.map((h) => <th scope="col" key={h} className="min-w-8 py-1">{hourLabel(h)}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((day) => (
+              <tr key={day}>
+                <th scope="row" className="sticky left-0 bg-card pr-1 text-left">{DAY_LABELS[day]}</th>
+                {hours.map((h) => {
+                  const count = lookup.get(`${day}:${h}`) ?? 0;
+                  const shade = count ? shades[Math.ceil(count / max * shades.length) - 1] : "bg-muted text-muted-foreground";
+                  return <td key={h} className={`rounded-sm px-1 py-2 ${shade}`}>{count}</td>;
+                })}
+              </tr>
             ))}
-          </div>
-          <span>More</span>
-          {max > 0 && <span className="ml-2">Busiest slot: {max} classes</span>}
-        </div>
+          </tbody>
+        </table>
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">Busiest slot: {max} {max === 1 ? "class" : "classes"}</p>
     </div>
   );
 }

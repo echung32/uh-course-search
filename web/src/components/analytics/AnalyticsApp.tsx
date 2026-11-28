@@ -336,11 +336,13 @@ function AnalyticsAppInner({
         controls={
           <>
             <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-              <div>
-                <p className="mb-1 text-sm font-medium">Term range</p>
-                <div className="flex items-center gap-2">
-                  <div className="w-40">
+              <fieldset className="min-w-0 w-full sm:w-auto">
+                <legend className="mb-1 text-sm font-medium">Term range</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="min-w-0 sm:w-44">
+                    <label htmlFor="trend-start" className="text-xs">Start term</label>
                     <Combobox
+                      id="trend-start"
                       options={termRangeOptions}
                       value={fromValue}
                       onChange={setFromTerm}
@@ -349,9 +351,10 @@ function AnalyticsAppInner({
                       searchPlaceholder="Search terms"
                     />
                   </div>
-                  <span className="text-sm text-muted-foreground">to</span>
-                  <div className="w-40">
+                  <div className="min-w-0 sm:w-44">
+                    <label htmlFor="trend-end" className="text-xs">End term</label>
                     <Combobox
+                      id="trend-end"
                       options={termRangeOptionsDesc}
                       value={toValue}
                       onChange={setToTerm}
@@ -361,7 +364,7 @@ function AnalyticsAppInner({
                     />
                   </div>
                 </div>
-              </div>
+              </fieldset>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant={isLastYears(3) ? "default" : "outline"} aria-pressed={isLastYears(3)} onClick={() => setLastYears(3)}>Last 3 yrs</Button>
                 <Button type="button" size="sm" variant={isLastYears(5) ? "default" : "outline"} aria-pressed={isLastYears(5)} onClick={() => setLastYears(5)}>Last 5 yrs</Button>
@@ -415,8 +418,10 @@ function AnalyticsAppInner({
       >
         <Section title="Course enrollment over time" description="Enrollment and capacity per term for one course, for one campus or summed across all.">
           <LocalControls>
-            <div className="min-w-48 max-w-xs flex-1">
+            <div className="min-w-0 max-w-xs grow basis-48">
+              <label htmlFor="enrollment-course" className="text-xs">Course<span className="sr-only"> for course enrollment</span></label>
               <Combobox
+                id="enrollment-course"
                 options={courseOptions}
                 value={courseKey}
                 onChange={setCourseKey}
@@ -424,8 +429,10 @@ function AnalyticsAppInner({
                 searchPlaceholder="Search courses"
               />
             </div>
-            <div className="min-w-48 max-w-xs flex-1">
+            <div className="min-w-0 max-w-xs grow basis-48">
+              <label htmlFor="enrollment-campus" className="text-xs">Campus<span className="sr-only"> for course enrollment</span></label>
               <Combobox
+                id="enrollment-campus"
                 options={campusOptions}
                 value={campus}
                 onChange={setCampus}
@@ -458,8 +465,9 @@ function AnalyticsAppInner({
         controls={
           <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
             <div className="w-full max-w-xs">
-              <p className="mb-1 text-sm font-medium">Term</p>
+              <label htmlFor="snapshot-term" className="mb-1 block text-sm font-medium">Term<span className="sr-only"> for term snapshot</span></label>
               <Combobox
+                id="snapshot-term"
                 options={termOptions}
                 value={snapshotTerm}
                 onChange={(v) => setQ({ term: v })}
@@ -468,8 +476,9 @@ function AnalyticsAppInner({
               />
             </div>
             <div className="w-full max-w-xs">
-              <p className="mb-1 text-sm font-medium">Campus</p>
+              <label htmlFor="snapshot-campus" className="mb-1 block text-sm font-medium">Campus<span className="sr-only"> for term snapshot</span></label>
               <Combobox
+                id="snapshot-campus"
                 options={campusFilterOptions}
                 value={q.campus}
                 onChange={(v) => setQ({ campus: v })}

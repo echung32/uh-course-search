@@ -70,7 +70,7 @@ function Section({
 }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {title}
         </h4>
@@ -166,7 +166,7 @@ function PrereqSection({ title, text, subjectCourse, campusDescription }: { titl
     <Section
       title={heading}
       action={
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {courseId && campusDescription && (
             <a
               href={`/prereqs?course=${encodeURIComponent(courseId)}&campus=${encodeURIComponent(campusDescription)}`}
@@ -218,7 +218,7 @@ function CrnList({
   onSelectCrn,
 }: {
   crns: string[];
-  onSelectCrn?: (crn: string) => void;
+  onSelectCrn?: (crn: string, trigger?: HTMLElement) => void;
 }) {
   if (!onSelectCrn) return <>{crns.join(", ")}</>;
   return (
@@ -227,7 +227,7 @@ function CrnList({
         <button
           key={crn}
           type="button"
-          onClick={() => onSelectCrn(crn)}
+          onClick={(event) => onSelectCrn(crn, event.currentTarget)}
           className="cursor-pointer font-mono text-blue-600 underline decoration-dotted underline-offset-2 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
         >
           {crn}
@@ -244,7 +244,7 @@ export function SectionDetails({
   section: CourseSection;
   /** When set, cross-listed / linked CRNs render as clickable links that open
    *  the detail dialog for that CRN (same term). */
-  onSelectCrn?: (crn: string) => void;
+  onSelectCrn?: (crn: string, trigger?: HTMLElement) => void;
 }) {
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<CourseCatalog | null>(null);
@@ -298,7 +298,7 @@ export function SectionDetails({
       detail.syllabus);
 
   return (
-    <div className="grid gap-6 py-4 md:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-6 py-4 wrap-anywhere md:grid-cols-2">
       {/* Course-level text */}
       <div className="space-y-4">
         <Section title="Description">

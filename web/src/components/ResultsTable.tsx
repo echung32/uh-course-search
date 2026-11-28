@@ -6,7 +6,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -25,10 +25,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Tooltip,
-  TooltipContent,
+  HintButton,
   TooltipProvider,
-  TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { SectionDetails } from "./SectionDetails";
 import { CoverageDialog, type CoverageParams } from "./CoverageDialog";
@@ -63,7 +61,7 @@ interface ResultsTableProps {
   onPageChange: (pageOffset: number) => void;
   onPageSizeChange: (pageMaxSize: number) => void;
   /** Open the detail dialog for a CRN (e.g. a clicked cross-listed CRN). */
-  onSelectCrn: (crn: string) => void;
+  onSelectCrn: (crn: string, trigger?: HTMLElement) => void;
   /**
    * Show the Campus column. Off when the search is already scoped to a single
    * campus — every row would carry the same value, so it's wasted width.
@@ -78,7 +76,7 @@ function SectionRow({
   usualDateRange,
 }: {
   section: CourseSection;
-  onSelectCrn: (crn: string) => void;
+  onSelectCrn: (crn: string, trigger?: HTMLElement) => void;
   showCampus: boolean;
   usualDateRange: DateRange | null | undefined;
 }) {
@@ -92,18 +90,22 @@ function SectionRow({
     <TableRow
       className="cursor-pointer"
       onClick={() => setExpanded((v) => !v)}
-      aria-expanded={expanded}
     >
       <TableCell
         className={cn("w-8 border-l-4", STATUS_RAIL[status])}
         title={STATUS_LABEL[status]}
       >
         <span className="sr-only">{STATUS_LABEL[status]}</span>
-        <ChevronDown
-          className={`h-4 w-4 text-muted-foreground transition-transform ${
-            expanded ? "" : "-rotate-90"
-          }`}
-        />
+        <button type="button" className="grid size-8 place-items-center rounded"
+          aria-label={`Details for ${section.subjectCourse}, CRN ${section.courseReferenceNumber}`}
+          aria-expanded={expanded}
+          onClick={(event) => {
+            event.stopPropagation();
+            setExpanded((v) => !v);
+          }}
+        >
+          <ChevronDown className={cn("size-4 transition-transform", !expanded && "-rotate-90")} />
+        </button>
       </TableCell>
       <TableCell className="font-mono text-xs">
         {/* The CRN opens the detail dialog (which carries the shareable `view`
@@ -113,7 +115,7 @@ function SectionRow({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onSelectCrn(section.courseReferenceNumber);
+            onSelectCrn(section.courseReferenceNumber, e.currentTarget);
           }}
           className="cursor-pointer text-blue-600 underline decoration-dotted underline-offset-2 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
           title="Open details & shareable link"
@@ -125,14 +127,9 @@ function SectionRow({
       {showCampus && (
         <TableCell className="text-sm text-muted-foreground">
           {section.campusDescription ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="cursor-help underline decoration-dotted underline-offset-2">
-                  {abbreviateCampus(section.campusDescription)}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>{section.campusDescription}</TooltipContent>
-            </Tooltip>
+            <HintButton hint={section.campusDescription} className="cursor-help underline decoration-dotted underline-offset-2">
+              {abbreviateCampus(section.campusDescription)}
+            </HintButton>
           ) : (
             "—"
           )}
@@ -154,28 +151,16 @@ function SectionRow({
       </TableCell>
       <ScheduleCells meetings={meetings} usualDateRange={usualDateRange} />
       <TableCell className="text-center text-sm">
-        <span className={section.seatsAvailable > 0 ? "text-green-600 dark:text-green-400" : "text-red-500"}>
+        <span className={section.seatsAvailable > 0 ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
           {section.enrollment}/{section.maximumEnrollment}
         </span>
       </TableCell>
       <TableCell className="text-center text-sm">
         {section.waitCapacity > 0 ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span
-                className={`cursor-help ${
-                  section.waitAvailable > 0
-                    ? "text-green-600 dark:text-green-400"
-                    : "text-red-500"
-                }`}
-              >
-                {section.waitCount}/{section.waitCapacity}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              {section.waitAvailable} waitlist seat{section.waitAvailable === 1 ? "" : "s"} available
-            </TooltipContent>
-          </Tooltip>
+          <HintButton hint={`${section.waitAvailable} waitlist seat${section.waitAvailable === 1 ? "" : "s"} available`}
+            className={cn("cursor-help underline decoration-dotted", section.waitAvailable > 0 ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400")}>
+            {section.waitCount}/{section.waitCapacity}
+          </HintButton>
         ) : (
           <span className="text-muted-foreground">—</span>
         )}
@@ -186,17 +171,10 @@ function SectionRow({
         ) : (
           <div className="flex flex-wrap gap-1">
             {sortAttributes(section.sectionAttributes).map((a, i) => (
-              <Tooltip key={`${a.code}-${i}`}>
-                <TooltipTrigger asChild>
-                  <Badge
-                    variant="outline"
-                    className={cn("cursor-help", FAMILY_BADGE_CLASS[attributeFamily(a.code)])}
-                  >
-                    {a.code}
-                  </Badge>
-                </TooltipTrigger>
-                <TooltipContent>{a.description}</TooltipContent>
-              </Tooltip>
+              <HintButton key={`${a.code}-${i}`} hint={a.description}
+                className={cn(badgeVariants({ variant: "outline" }), "cursor-help", FAMILY_BADGE_CLASS[attributeFamily(a.code)])}>
+                {a.code}
+              </HintButton>
             ))}
           </div>
         )}
@@ -206,9 +184,11 @@ function SectionRow({
       <TableRow className="bg-muted/30 hover:bg-muted/30">
         <TableCell
           colSpan={columnCount(showCampus)}
-          className={cn("px-6 pt-0 align-top border-l-4", STATUS_RAIL[status])}
+          className={cn("px-0 py-0 align-top border-l-4", STATUS_RAIL[status])}
         >
-          <SectionDetails section={section} onSelectCrn={onSelectCrn} />
+          <div className="sticky left-0 w-full max-w-[calc(100cqi-4px)] px-4 sm:px-6">
+            <SectionDetails section={section} onSelectCrn={onSelectCrn} />
+          </div>
         </TableCell>
       </TableRow>
     )}
@@ -242,8 +222,6 @@ export function ResultsTable({
   onSelectCrn,
   showCampus = true,
 }: ResultsTableProps) {
-  if (!isLoading && !results) return null;
-
   const columns = columnCount(showCampus);
 
   const totalCount = results?.totalCount ?? 0;
@@ -253,15 +231,16 @@ export function ResultsTable({
   const currentPage = Math.floor(pageOffset / pageMaxSize) + 1;
   const lastPageOffset = (totalPages - 1) * pageMaxSize;
 
+  const summary = totalCount === 0
+    ? "No results found"
+    : `Showing ${pageOffset + 1}–${Math.min(pageOffset + pageMaxSize, totalCount)} of ${totalCount} sections`;
+
   return (
     <TooltipProvider delayDuration={150}>
     <div className="space-y-4">
-      {results && (
-        <div className="flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+      <div className={results ? "flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between" : "sr-only"}>
           <span>
-            {totalCount === 0
-              ? "No results found"
-              : `Showing ${pageOffset + 1}–${Math.min(pageOffset + pageMaxSize, totalCount)} of ${totalCount} sections`}
+            <span role="status" aria-atomic="true">{results && !isLoading ? summary : ""}</span>
             {totalCount > 0 && results?.coverage && searchParams && (
               <>
                 {" · "}
@@ -271,7 +250,7 @@ export function ResultsTable({
             {tookMs != null && <> · Took {Math.round(tookMs)} ms</>}
           </span>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {results && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex items-center gap-2">
               <span className="text-xs">Rows per page</span>
               <Select
@@ -337,12 +316,11 @@ export function ResultsTable({
                 <ChevronsRight className="h-4 w-4" />
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </div>}
+      </div>
 
-      <div className="rounded-md border">
-        <Table>
+      {(results || isLoading) && <div className="@container rounded-md border">
+        <Table scrollLabel="Course section results">
           <TableHeader>
             <TableRow>
               <TableHead className="w-8" />
@@ -381,7 +359,7 @@ export function ResultsTable({
             )}
           </TableBody>
         </Table>
-      </div>
+      </div>}
     </div>
     </TooltipProvider>
   );
