@@ -26,4 +26,32 @@ const TooltipContent = React.forwardRef<
 ));
 TooltipContent.displayName = TooltipPrimitive.Content.displayName;
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
+/** Keep the same description available on hover, keyboard focus, and touch. */
+function HintButton({ hint, children, ...props }: {
+  hint: string;
+  children?: React.ReactNode;
+  className?: string;
+  "aria-label"?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          {...props}
+          onClick={(event) => {
+            event.stopPropagation();
+            event.preventDefault();
+            setOpen(true);
+          }}
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export { HintButton, Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };

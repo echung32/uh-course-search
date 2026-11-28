@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Check, Link2, Loader2 } from "lucide-react";
 import {
   Dialog,
@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -17,10 +17,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Tooltip,
-  TooltipContent,
+  HintButton,
   TooltipProvider,
-  TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { SectionDetails } from "./SectionDetails";
 import { attributeFamily, FAMILY_BADGE_CLASS, sortAttributes } from "@/lib/attributes";
@@ -41,6 +39,7 @@ interface SectionDialogProps {
   onSelectCrn: (crn: string) => void;
   /** Close the dialog (clears the `view` URL param). */
   onClose: () => void;
+  restoreFocus: () => void;
 }
 
 function CopyLinkButton() {
@@ -100,20 +99,10 @@ function HeaderFacts({ section }: { section: CourseSection }) {
           <TooltipProvider delayDuration={150}>
             <div className="flex flex-wrap gap-1">
               {sortAttributes(section.sectionAttributes).map((a, i) => (
-                <Tooltip key={`${a.code}-${i}`}>
-                  <TooltipTrigger asChild>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "cursor-help",
-                        FAMILY_BADGE_CLASS[attributeFamily(a.code)]
-                      )}
-                    >
-                      {a.code}
-                    </Badge>
-                  </TooltipTrigger>
-                  <TooltipContent>{a.description}</TooltipContent>
-                </Tooltip>
+                <HintButton key={`${a.code}-${i}`} hint={a.description}
+                  className={cn(badgeVariants({ variant: "outline" }), "cursor-help", FAMILY_BADGE_CLASS[attributeFamily(a.code)])}>
+                  {a.code}
+                </HintButton>
               ))}
             </div>
           </TooltipProvider>
@@ -137,8 +126,8 @@ function HeaderFacts({ section }: { section: CourseSection }) {
           <span
             className={
               section.seatsAvailable > 0
-                ? "text-green-600 dark:text-green-400"
-                : "text-red-500"
+                ? "text-green-700 dark:text-green-400"
+                : "text-red-700 dark:text-red-400"
             }
           >
             {section.enrollment}/{section.maximumEnrollment} enrolled
@@ -148,8 +137,8 @@ function HeaderFacts({ section }: { section: CourseSection }) {
             <span
               className={
                 section.waitAvailable > 0
-                  ? "text-green-600 dark:text-green-400"
-                  : "text-red-500"
+                  ? "text-green-700 dark:text-green-400"
+                  : "text-red-700 dark:text-red-400"
               }
             >
               {section.waitCount}/{section.waitCapacity} waitlist ({section.waitAvailable} open)
@@ -187,39 +176,53 @@ function MeetingsTable({ meetings }: { meetings: MeetingTime[] }) {
   if (meetings.length === 0) {
     return <p className="text-sm text-muted-foreground">Meeting time TBA.</p>;
   }
+  const rows = meetings.map((mt) => [
+    formatDays(mt) || "—",
+    formatTimeRange(mt),
+    formatLocation(mt),
+    formatDateRange(mt),
+  ]);
+  const headers = ["Days", "Time", "Location", "Dates"];
+
   return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          {/* Compact header: the default h-12/text-sm header row is too tall and
-              heavy for this small modal table. */}
-          <TableRow>
-            <TableHead className="h-8 w-16 text-xs font-medium">Days</TableHead>
-            <TableHead className="h-8 text-xs font-medium">Time</TableHead>
-            <TableHead className="h-8 text-xs font-medium">Location</TableHead>
-            <TableHead className="h-8 text-xs font-medium">Dates</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {meetings.map((mt, i) => (
-            <TableRow key={i}>
-              <TableCell className="text-sm">{formatDays(mt)}</TableCell>
-              <TableCell className="whitespace-nowrap text-sm">
-                {formatTimeRange(mt)}
-              </TableCell>
-              <TableCell className="text-sm">{formatLocation(mt)}</TableCell>
-              <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                {formatDateRange(mt)}
-              </TableCell>
+    <>
+      <ol aria-label="Section meetings" className="divide-y rounded-md border sm:hidden">
+        {rows.map((values, i) => (
+          <li key={i} className="p-3">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+              {values.map((value, j) => (
+                <Fragment key={headers[j]}>
+                  <dt className="text-muted-foreground">{headers[j]}</dt>
+                  <dd className="wrap-anywhere">{value}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ol>
+      <div className="hidden rounded-md border sm:block">
+        <Table scrollLabel="Section meetings">
+          <TableHeader>
+            <TableRow>
+              {headers.map((label) => <TableHead key={label} scope="col" className="h-8 text-xs font-medium">{label}</TableHead>)}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+          </TableHeader>
+          <TableBody>
+            {rows.map((values, i) => (
+              <TableRow key={i}>
+                {values.map((value, j) => (
+                  <TableCell key={headers[j]} className={cn("text-sm", j === 3 && "text-muted-foreground")}>{value}</TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }
 
-export function SectionDialog({ term, crn, onSelectCrn, onClose }: SectionDialogProps) {
+export function SectionDialog({ term, crn, onSelectCrn, onClose, restoreFocus }: SectionDialogProps) {
   const [section, setSection] = useState<CourseSection | null>(null);
   const [loading, setLoading] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -256,7 +259,10 @@ export function SectionDialog({ term, crn, onSelectCrn, onClose }: SectionDialog
           grows downward as data loads in stages — re-centering a growing dialog
           is what makes the open feel jarring. min-h softens the spinner→content
           jump. */}
-      <DialogContent className="top-[7vh] max-h-[86vh] min-h-[16rem] max-w-3xl translate-y-0 overflow-y-auto">
+      <DialogContent onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        restoreFocus();
+      }} className="top-[7vh] max-h-[86vh] min-h-[16rem] max-w-3xl grid-cols-[minmax(0,1fr)] translate-y-0 overflow-y-auto wrap-anywhere">
         <DialogHeader>
           <div className="flex items-start justify-between gap-4 pr-6">
             <div>

@@ -1,17 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import {
   Popover,
   PopoverContent,
@@ -55,6 +47,8 @@ export function MultiCombobox({
   // jump around under the cursor.
   const [pinned, setPinned] = React.useState<Set<string>>(new Set());
   const selectedSet = new Set(value);
+  const listId = React.useId();
+  const [activeValue, setActiveValue] = React.useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
   const filtered = React.useMemo(() => {
@@ -88,6 +82,24 @@ export function MultiCombobox({
       .map(({ o }) => o);
   }, [options, q, pinned]);
 
+  const activeIndex = Math.max(0, filtered.findIndex((option) => option.value === activeValue));
+  const active = filtered[activeIndex];
+  const optionId = (index: number) => `${listId}-${index}`;
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (!active || event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      toggle(active.value);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = Math.max(0, Math.min(filtered.length - 1, activeIndex + step));
+      setActiveValue(filtered[next].value);
+      document.getElementById(optionId(next))?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
   const triggerLabel =
     value.length === 0 ? placeholder : `${value.length} selected`;
 
@@ -100,7 +112,10 @@ export function MultiCombobox({
     // Snapshot the current selection on open so it sorts to the top; clear the
     // search box on close so it reopens clean.
     if (next) setPinned(new Set(value));
-    else setQuery("");
+    else {
+      setQuery("");
+      setActiveValue(null);
+    }
   }
 
   return (
@@ -124,36 +139,43 @@ export function MultiCombobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[--radix-popover-trigger-width] p-0"
+        aria-label={searchPlaceholder}
+        className="w-(--radix-popover-trigger-width) max-w-[calc(100vw-1rem)] p-0"
         align="start"
       >
-        <Command shouldFilter={false}>
-          <CommandInput
+        <div className="flex items-center gap-2 border-b px-3">
+          <Search aria-hidden="true" className="size-4 shrink-0" />
+          <input
+            type="search"
+            role="combobox"
+            aria-label={searchPlaceholder}
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-controls={listId}
+            aria-activedescendant={active ? optionId(activeIndex) : undefined}
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm"
             placeholder={searchPlaceholder}
             value={query}
-            onValueChange={setQuery}
+            onChange={(event) => { setQuery(event.target.value); setActiveValue(null); }}
+            onKeyDown={handleKeyDown}
           />
-          <CommandList>
-            {filtered.length === 0 && <CommandEmpty>{emptyText}</CommandEmpty>}
-            <CommandGroup>
-              {filtered.map((o) => (
-                <CommandItem
-                  key={o.value}
-                  value={o.value}
-                  onSelect={() => toggle(o.value)}
-                >
-                  <Check
-                    className={cn(
-                      "mr-2 h-4 w-4",
-                      selectedSet.has(o.value) ? "opacity-100" : "opacity-0"
-                    )}
-                  />
-                  {o.label}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
+        </div>
+        <div id={listId} role="listbox" aria-label="Attributes" aria-multiselectable="true"
+          className="max-h-[min(18rem,50dvh)] overflow-y-auto p-1">
+          {filtered.map((option, index) => (
+            <div role="option" key={option.value} id={optionId(index)}
+              aria-selected={selectedSet.has(option.value)}
+              className={cn("flex cursor-pointer items-center rounded-sm px-2 py-1.5 text-sm", index === activeIndex && "bg-accent text-accent-foreground")}
+              onPointerMove={() => setActiveValue(option.value)}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => { setActiveValue(option.value); toggle(option.value); }}
+            >
+              <Check aria-hidden="true" className={cn("mr-2 size-4 shrink-0", !selectedSet.has(option.value) && "invisible")} />
+              {option.label}
+            </div>
+          ))}
+        </div>
+        {filtered.length === 0 && <p role="status" className="px-3 py-2 text-sm">{emptyText}</p>}
       </PopoverContent>
     </Popover>
   );

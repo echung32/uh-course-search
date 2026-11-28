@@ -2,6 +2,7 @@
 import "../styles/globals.css";
 import { ThemeToggle } from "../components/ThemeToggle";
 import Logo from "../components/Logo.astro";
+import SiteNav from "../components/SiteNav.astro";
 
 interface Props {
   title?: string;
@@ -30,54 +31,47 @@ const { title = "UH Course Search" } = Astro.props;
     </script>
   </head>
   <body class="min-h-screen bg-background font-sans antialiased">
+    <a href="#main-content" tabindex="0" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-background focus:p-3 focus:text-foreground focus:outline-2">Skip to main content</a>
     <header class="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
-      <div class="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <div class="flex items-center gap-4">
-          <Logo />
-          <nav class="flex items-center gap-1 text-sm">
-            <a
-              href="/"
-              class:list={[
-                "rounded-md px-3 py-1.5 transition-colors hover:bg-accent",
-                Astro.url.pathname === "/" ? "font-medium text-foreground" : "text-muted-foreground",
-              ]}
-            >
-              Search
-            </a>
-            <a
-              href="/analytics"
-              class:list={[
-                "rounded-md px-3 py-1.5 transition-colors hover:bg-accent",
-                Astro.url.pathname === "/analytics" ? "font-medium text-foreground" : "text-muted-foreground",
-              ]}
-            >
-              Analytics
-            </a>
-            <a
-              href="/mcp"
-              class:list={[
-                "rounded-md px-3 py-1.5 transition-colors hover:bg-accent",
-                Astro.url.pathname === "/mcp" ? "font-medium text-foreground" : "text-muted-foreground",
-              ]}
-            >
-              MCP
-            </a>
-            <a
-              href="/prereqs"
-              class:list={[
-                "rounded-md px-3 py-1.5 transition-colors hover:bg-accent",
-                Astro.url.pathname === "/prereqs" ? "font-medium text-foreground" : "text-muted-foreground",
-              ]}
-            >
-              Prereqs
-            </a>
-          </nav>
+      <div class="mx-auto flex min-h-14 max-w-7xl items-center gap-1 px-3 py-1 md:gap-4 md:px-6">
+        <Logo />
+        <SiteNav />
+        <div class="ml-auto flex shrink-0 items-center gap-1">
+          <details id="mobile-menu" class="group relative md:hidden">
+            <summary tabindex="0" aria-label="Main menu" class="grid size-11 cursor-pointer list-none place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="size-5">
+                <path d="M3 6h18M3 12h18M3 18h18" class="group-open:hidden" />
+                <path d="m6 6 12 12M18 6 6 18" class="hidden group-open:block" />
+              </svg>
+            </summary>
+            <SiteNav mobile />
+          </details>
+          <ThemeToggle client:load />
         </div>
-        <ThemeToggle client:load />
       </div>
     </header>
 
-    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <script>
+      const menu = document.querySelector<HTMLDetailsElement>("#mobile-menu")!;
+      const trigger = menu.querySelector("summary")!;
+
+      document.addEventListener("keydown", (event) => {
+        if (menu.open && event.key === "Escape") {
+          menu.open = false;
+          trigger.focus();
+        }
+      });
+      document.addEventListener("pointerdown", (event) => {
+        if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+      });
+      menu.addEventListener("focusout", (event) => {
+        if (event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) menu.open = false;
+      });
+      window.matchMedia("(min-width: 48rem)").addEventListener("change", () => { menu.open = false; });
+      window.addEventListener("pageshow", () => { menu.open = false; });
+    </script>
+
+    <main id="main-content" tabindex="-1" class="scroll-mt-24 mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <slot />
     </main>
 

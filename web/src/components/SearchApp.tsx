@@ -292,7 +292,9 @@ function SearchAppInner({ terms }: SearchAppProps) {
 
   // Open / navigate the detail dialog. `view` is pushed as its own history entry
   // so Back closes the dialog (or steps to the previously-viewed CRN).
-  function openDetail(crn: string) {
+  const detailTrigger = useRef<HTMLElement | null>(null);
+  function openDetail(crn: string, trigger?: HTMLElement) {
+    if (!q.view) detailTrigger.current = trigger ?? null;
     setQ({ view: crn });
   }
   function closeDetail() {
@@ -359,7 +361,7 @@ function SearchAppInner({ terms }: SearchAppProps) {
       />
 
       {error && (
-        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+        <div role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           {error}
         </div>
       )}
@@ -395,6 +397,11 @@ function SearchAppInner({ terms }: SearchAppProps) {
           crn={q.view || null}
           onSelectCrn={openDetail}
           onClose={closeDetail}
+          restoreFocus={() => {
+            const trigger = detailTrigger.current;
+            (trigger?.isConnected ? trigger : document.getElementById("term"))?.focus();
+            detailTrigger.current = null;
+          }}
         />
       </ErrorBoundary>
     </div>

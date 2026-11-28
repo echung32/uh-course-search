@@ -155,7 +155,7 @@ test("subject search returns matching sections", async ({ page }) => {
   await runSearch(page, "ICS", "");
   // The mock catalog has 6 ICS sections total.
   expect(await totalSections(page)).toBe(6);
-  await expect(page.getByRole("cell", { name: "ICS 111" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "ICS 111", exact: true }).first()).toBeVisible();
 });
 
 test("campus filter defaults to UH Manoa and widens to all campuses", async ({ page }) => {
@@ -193,13 +193,13 @@ test("college filter narrows results to the selected academic college", async ({
   await pickCombobox(page, "college", "College of Natural Sciences");
   await runSearch(page, "ICS", "");
   await expect(page.getByText(/of 4 sections/)).toBeVisible();
-  await expect(page.getByRole("cell", { name: "ICS 311" })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "ICS 311", exact: true })).toHaveCount(0);
 
   // Switch to College of Engineering → only the 2 ICS 311 sections.
   await pickCombobox(page, "college", "College of Engineering");
   await runSearch(page, "ICS", "");
   await expect(page.getByText(/of 2 sections/)).toBeVisible();
-  await expect(page.getByRole("cell", { name: "ICS 311" })).toHaveCount(2);
+  await expect(page.getByRole("cell", { name: "ICS 311", exact: true })).toHaveCount(2);
 });
 
 test("open sections render a green status rail, not the default border gray", async ({
@@ -212,7 +212,7 @@ test("open sections render a green status rail, not the default border gray", as
   // green — open and closed looked identical.
   await runSearch(page, "ICS", "");
   // Wait for real results (not the loading skeleton, whose cells carry no rail).
-  await expect(page.getByRole("cell", { name: "ICS 111" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "ICS 111", exact: true }).first()).toBeVisible();
   const railCell = page.locator("tbody tr td.border-l-green-500").first();
   await expect(railCell).toBeVisible();
 
@@ -267,7 +267,7 @@ test("expanding a section row shows catalog, lazily-fetched detail, and instruct
 
   // The first row is ICS 111 §001 (CRN 10001, tiebreak by crn). Click it to
   // expand the details panel.
-  await page.getByRole("cell", { name: "ICS 111" }).first().click();
+  await page.getByRole("cell", { name: "ICS 111", exact: true }).first().click();
 
   // Catalog facts come from the seeded `course` row (read path, D1).
   await expect(
@@ -290,7 +290,7 @@ test("expanding a section row shows catalog, lazily-fetched detail, and instruct
   ).toHaveText("10002");
 
   // Collapsing hides the panel again.
-  await page.getByRole("cell", { name: "ICS 111" }).first().click();
+  await page.getByRole("cell", { name: "ICS 111", exact: true }).first().click();
   await expect(page.getByText("jane@hawaii.edu")).toHaveCount(0);
 });
 
@@ -306,7 +306,7 @@ test("a shared URL pre-fills the form and auto-runs the search", async ({ page }
 
   // …and the results render on their own (2 ICS 111 sections at Manoa).
   await expect(page.getByText(/of 2 sections/)).toBeVisible();
-  await expect(page.getByRole("cell", { name: "ICS 311" })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "ICS 311", exact: true })).toHaveCount(0);
 });
 
 test("running a search reflects the filters in the URL", async ({ page }) => {
@@ -322,21 +322,21 @@ test("CRN search returns the single matching section", async ({ page }) => {
   // CRN search is exclusive: entering a CRN looks up one section in the default
   // term (202710, backfilled → served straight from D1) and ignores every other
   // filter. CRN 10001 is ICS 111 §001.
-  await page.getByLabel("CRN").fill("10001");
+  await page.getByLabel("CRN", { exact: true }).fill("10001");
   const searchButton = page.getByRole("button", { name: "Search", exact: true });
   await expect(searchButton).toBeEnabled();
   await searchButton.click();
 
   await expect(page.getByText(/of 1 sections/)).toBeVisible();
   await expect(page.getByRole("cell", { name: "10001", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "ICS 111" })).toHaveCount(1);
+  await expect(page.getByRole("cell", { name: "ICS 111", exact: true })).toHaveCount(1);
   await expect(page).toHaveURL(/[?&]crn=10001\b/);
   // CRN mode ignores the (default Manoa) campus filter, so the row could be
   // from any campus — the Campus column stays visible.
   await expect(page.getByRole("columnheader", { name: "Campus" })).toBeVisible();
 
   // A CRN absent from the (backfilled) term yields no rows — no live call.
-  await page.getByLabel("CRN").fill("99999");
+  await page.getByLabel("CRN", { exact: true }).fill("99999");
   await expect(searchButton).toBeEnabled();
   await searchButton.click();
   await expect(page.getByText("No results found")).toBeVisible();
@@ -350,7 +350,7 @@ test("clicking a cross-listed CRN opens the detail dialog for that section", asy
 
   // Expand ICS 311 §001 (CRN 10005) via its Course cell; the seeded section
   // detail cross-lists 10004. (Clicking the CRN itself opens the dialog instead.)
-  await page.getByRole("cell", { name: "ICS 311" }).first().click();
+  await page.getByRole("cell", { name: "ICS 311", exact: true }).first().click();
 
   // The cross-listed CRN renders as a clickable control. Scope to the panel's
   // "Cross-listed CRNs" section — the table CRN column now also has a 10004
@@ -444,9 +444,9 @@ test("course number filter narrows the results", async ({ page }) => {
   expect(await totalSections(page)).toBe(2);
 
   // Every visible course cell should be ICS 111.
-  const courseCells = page.getByRole("cell", { name: "ICS 111" });
+  const courseCells = page.getByRole("cell", { name: "ICS 111", exact: true });
   await expect(courseCells).toHaveCount(2);
-  await expect(page.getByRole("cell", { name: "ICS 311" })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "ICS 311", exact: true })).toHaveCount(0);
 
   // Clearing the course number widens the results again.
   await runSearch(page, "ICS", "");
@@ -491,7 +491,7 @@ test("a partial CRN doesn't auto-search; a complete one does", async ({ page }) 
   await expect(page.getByText(/of \d+ sections/)).toBeVisible();
   const crns = recordSearchParam(page, "crn");
 
-  const input = page.getByLabel("CRN");
+  const input = page.getByLabel("CRN", { exact: true });
   await input.pressSequentially("1000", { delay: 50 });
   await page.waitForTimeout(800); // well past the debounce
   expect(crns.filter(Boolean)).toEqual([]);

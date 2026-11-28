@@ -1,0 +1,27 @@
+---
+const { mobile = false } = Astro.props;
+const links = [
+  { href: "/", label: "Search" },
+  { href: "/analytics", label: "Analytics" },
+  { href: "/mcp", label: "MCP" },
+  { href: "/prereqs", label: "Prereqs" },
+];
+---
+
+<nav aria-label="Main navigation" class:list={[
+  "text-sm",
+  mobile
+    ? "absolute right-0 top-full mt-1 grid w-48 max-w-[calc(100vw-2rem)] rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+    : "hidden items-center gap-1 md:flex",
+]}>
+  {links.map(({ href, label }) => (
+    <a href={href} tabindex="0" aria-current={Astro.url.pathname === href ? "page" : undefined}
+      class:list={[
+        "flex items-center rounded-md px-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
+        mobile ? "min-h-11" : "py-2",
+        Astro.url.pathname === href ? ["font-semibold text-foreground", mobile && "bg-accent"] : "text-muted-foreground",
+      ]}>
+      {label}
+    </a>
+  ))}
+</nav>
