@@ -18,10 +18,11 @@ import {
   type MeetingRow,
 } from "./mappers";
 
-// Cloudflare's D1 REST /query endpoint caps a statement at 100 bound parameters
-// ("too many SQL variables"), so a multi-row INSERT must keep rows × columns ≤
-// 100. The chunk size is therefore derived from each table's column count (not a
-// fixed row count) — e.g. a 23-column section row allows only 4 rows per insert.
+// Multi-row INSERTs keep rows × columns ≤ 100 bound parameters. The cap came
+// from D1 (its REST /query endpoint rejected more, "too many SQL variables");
+// SQLite allows far more, but the ingestion write pattern and its tests were
+// tuned at this size, so it stays. The chunk size is derived from each table's
+// column count — e.g. a 23-column section row allows only 4 rows per insert.
 const D1_MAX_PARAMS = 100;
 
 function rowsPerChunk(columnCount: number): number {

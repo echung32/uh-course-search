@@ -1,12 +1,12 @@
-// Playwright global setup: seed the wrangler local D1 file with a deterministic
-// fixture catalog so the read-path tests run entirely from D1 (no live SIS, no
-// mock for reads). Mirrors the ICS catalog the mock serves for term 202710.
+// Playwright global setup: migrate and seed the e2e SQLite files (e2e/db-files.ts)
+// with a deterministic fixture catalog so the read-path tests run entirely from
+// the database (no live SIS, no mock for reads). Mirrors the ICS catalog the mock serves for term 202710.
 //
 // Runs before the app server starts, in its own process, so the file handle is
 // released before `yarn preview` opens it via node:sqlite.
 import { DatabaseSync } from "node:sqlite";
-import { execSync } from "node:child_process";
-import { E2E_PERSIST, findLocalD1File } from "./d1-helpers";
+import { E2E_DB } from "./db-files";
+import { applyMigrations } from "../src/lib/db/migrate";
 
 interface SeedFaculty {
   bannerId: string;
@@ -193,20 +193,11 @@ SECTIONS[4].meetingsFaculty = [
 ];
 
 export default async function globalSetup() {
-  // Ensure the local D1 file exists with the current schema (idempotent).
-  execSync(
-    `yarn wrangler d1 migrations apply uh-course-search-db --local --persist-to ${E2E_PERSIST}`,
-    { stdio: "ignore" }
-  );
-  // Analytics DB (uh-analytics-db) lives in its own local file; apply its
-  // migration so wrangler dev exposes a schema-complete ANALYTICS_DB binding and
-  // the rollups admin route has somewhere to write.
-  execSync(
-    `yarn wrangler d1 migrations apply uh-analytics-db --local --persist-to ${E2E_PERSIST}`,
-    { stdio: "ignore" }
-  );
+  // Ensure both files exist with the current schema (idempotent).
+  applyMigrations("search", E2E_DB.search);
+  applyMigrations("analytics", E2E_DB.analytics);
 
-  const db = new DatabaseSync(findLocalD1File("course_section"), {
+  const db = new DatabaseSync(E2E_DB.search, {
     enableForeignKeyConstraints: false,
   });
 
@@ -483,7 +474,7 @@ export default async function globalSetup() {
   // ── analytics rollup fixture (read-path analytics e2e) ──
   // ICS 1110 across two terms at Manoa, plus facet rows, so the four charts
   // render real lines/areas/bars. Independent of the search fixture.
-  const adb = new DatabaseSync(findLocalD1File("course_term_stats"), {
+  const adb = new DatabaseSync(E2E_DB.analytics, {
     enableForeignKeyConstraints: false,
   });
   for (const t of [
@@ -561,10 +552,8 @@ export default async function globalSetup() {
 
   // Build the prereq graph for the seeded backfilled term (read-path fixture).
   // Must run AFTER db.close() so node:sqlite releases the file handle first.
-  // Use the e2e persist file (same one globalSetup just seeded) via localSqliteD1
-  // with an explicit path — not the default .wrangler/state dev file.
-  const e2eDbFile = findLocalD1File("course_section");
+  // The e2e file this setup just seeded, by explicit path (not the .data/ default).
   const { localSqliteD1 } = await import("../src/lib/db/client");
   const { buildPrereqGraph } = await import("../src/lib/ingest/prereqGraph");
-  await buildPrereqGraph(localSqliteD1(e2eDbFile), "202710");
+  await buildPrereqGraph(localSqliteD1(E2E_DB.search), "202710");
 }

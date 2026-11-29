@@ -1,0 +1,12 @@
+# Local Worker vars for `yarn dev` / `yarn preview`. Copy to .dev.vars.
+# The Worker has no D1 bindings: it reads both databases through the SQL gateway.
+#
+# Option A, local data: run `yarn db:init` once, then `yarn dev:gateway`
+# alongside `yarn dev`. The secret must match dev:gateway's GATEWAY_SECRET.
+DB_GATEWAY_URL=http://127.0.0.1:8787
+DB_GATEWAY_SECRET=local-dev
+#
+# Option B, production data: the production gateway URL and secret, plus the
+# Cloudflare Access service token. Lazy cache-on-miss paths then WRITE to prod.
+# CF_ACCESS_CLIENT_ID=
+# CF_ACCESS_CLIENT_SECRET=

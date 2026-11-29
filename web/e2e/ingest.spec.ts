@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { execSync, execFileSync } from "node:child_process";
-import { findLocalD1File } from "./d1-helpers";
+import { E2E_DB } from "./db-files";
 
 // Exercises the Banner-facing ingestion path end-to-end: the admin sync route
 // drives the mock SIS server (handshake → subjects → paginated searchResults)
@@ -25,15 +25,12 @@ async function searchCount(
   return (await res.json()).totalCount as number;
 }
 
-// Gateway round-trip counter from e2e/gateway-server.ts; null when the suite
-// runs on the native D1 bindings (E2E_NATIVE_D1=1).
+// Gateway round-trip counter from e2e/gateway-server.ts.
 const GATEWAY_COUNTER = "http://127.0.0.1:8789/count";
 async function resetGatewayCount(): Promise<void> {
-  if (process.env.E2E_NATIVE_D1 === "1") return;
   await fetch(GATEWAY_COUNTER, { method: "DELETE" });
 }
-async function gatewayCount(): Promise<number | null> {
-  if (process.env.E2E_NATIVE_D1 === "1") return null;
+async function gatewayCount(): Promise<number> {
   return ((await (await fetch(GATEWAY_COUNTER)).json()) as { count: number }).count;
 }
 
@@ -58,7 +55,7 @@ test("admin sync ingests the mock catalog into D1", async ({ request }) => {
 });
 
 test("sync populates section_attribute from CourseSection.sectionAttributes", async () => {
-  const db = new DatabaseSync(findLocalD1File("course_section"), { readOnly: true });
+  const db = new DatabaseSync(E2E_DB.search, { readOnly: true });
   try {
     const wi = db
       .prepare(
@@ -212,7 +209,7 @@ test("an uncached backfilled-term search costs two gateway round-trips", async (
   await resetGatewayCount();
   expect(await searchCount(request, { term: "202710", subject: "ICS" })).toBeGreaterThan(0);
   const calls = await gatewayCount();
-  if (calls !== null) expect(calls).toBe(2);
+  expect(calls).toBe(2);
 });
 
 test("page cache serves a dynamic term from Banner, then from D1", async ({ request }) => {
@@ -228,7 +225,7 @@ test("page cache serves a dynamic term from Banner, then from D1", async ({ requ
   // plan, shared with the live Banner calls) — the heaviest request, a live
   // page-cache fill, must stay well inside it.
   const calls = await gatewayCount();
-  if (calls !== null) expect(calls).toBeLessThanOrEqual(30);
+  expect(calls).toBeLessThanOrEqual(30);
 
   // A subject-scoped page on the same dynamic term (a distinct cache key).
   expect(await searchCount(request, { term: DYN, subject: "ICS", pageMaxSize: "50" })).toBe(6);
@@ -406,7 +403,7 @@ test("daily refresh with crseavail failing still completes on Banner", async ({ 
 // course gap is a missing facts/prereq stamp (no course row = both).
 const ADMIN_HEADERS = { "x-admin-secret": ADMIN_SECRET, "content-type": "application/json" };
 const searchDb = () =>
-  new DatabaseSync(findLocalD1File("course_section"), { enableForeignKeyConstraints: false });
+  new DatabaseSync(E2E_DB.search, { enableForeignKeyConstraints: false });
 
 /** Remaining section + course gaps for a term, read straight from the DB. */
 function termGapRows(term: string): { sections: number; sectionGaps: number; courseGaps: number } {
@@ -649,7 +646,7 @@ test("admin rollups recomputes analytics stats for a term", async ({ request }) 
   expect(res.ok()).toBeTruthy();
   expect((await res.json()).ok).toBe(true);
 
-  const adb = new DatabaseSync(findLocalD1File("course_term_stats"), { readOnly: true });
+  const adb = new DatabaseSync(E2E_DB.analytics, { readOnly: true });
   try {
     const courseRows = adb
       .prepare("SELECT subject, course_number, sections, capped_sections FROM course_term_stats WHERE term = ?")
@@ -699,7 +696,7 @@ test("admin rollups recomputes analytics stats for a term", async ({ request }) 
 });
 
 test("backfill-attributes repopulates section_attribute from raw_json", async () => {
-  const file = findLocalD1File("course_section");
+  const file = E2E_DB.search;
 
   // Wipe the attribute rows the sync wrote, leaving raw_json intact.
   const rw = new DatabaseSync(file);
@@ -714,7 +711,7 @@ test("backfill-attributes repopulates section_attribute from raw_json", async ()
   // Run the CLI against the e2e D1 file (local mode, file override).
   execSync(`yarn ingest backfill-attributes --term ${TERM}`, {
     cwd: process.cwd(),
-    env: { ...process.env, D1_MODE: "local", SEARCH_D1_LOCAL_FILE: file },
+    env: { ...process.env, SEARCH_D1_LOCAL_FILE: file },
     stdio: "pipe",
   });
 
@@ -741,7 +738,7 @@ test("admin rollups is idempotent across re-runs (upsert + delete-stale)", async
   expect((await post()).ok()).toBeTruthy();
   expect((await post()).ok()).toBeTruthy();
 
-  const adb = new DatabaseSync(findLocalD1File("course_term_stats"), { readOnly: true });
+  const adb = new DatabaseSync(E2E_DB.analytics, { readOnly: true });
   try {
     const count = (sql: string) =>
       (adb.prepare(sql).get("202750") as { n: number }).n;
@@ -796,9 +793,8 @@ test("daily command refreshes, rolls up, and builds prereqs", () => {
     encoding: "utf8",
     env: {
       ...process.env,
-      D1_MODE: "local",
-      SEARCH_D1_LOCAL_FILE: findLocalD1File("course_section"),
-      ANALYTICS_D1_LOCAL_FILE: findLocalD1File("course_term_stats"),
+      SEARCH_D1_LOCAL_FILE: E2E_DB.search,
+      ANALYTICS_D1_LOCAL_FILE: E2E_DB.analytics,
       SIS_BASE_URL: "http://127.0.0.1:9999/StudentRegistrationSsb",
       CRSEAVAIL: "1",
       CRSEAVAIL_BASE_URL: `${MOCK_ORIGIN}/crseavail/api`,
@@ -823,8 +819,8 @@ test("daily command refreshes, rolls up, and builds prereqs", () => {
   expect(result.rollups).toEqual([TERM]);
   expect(Array.isArray(result.prereqs)).toBe(true);
 
-  const db = new DatabaseSync(findLocalD1File("course_section"), { enableForeignKeyConstraints: false });
-  const adb = new DatabaseSync(findLocalD1File("course_term_stats"));
+  const db = new DatabaseSync(E2E_DB.search, { enableForeignKeyConstraints: false });
+  const adb = new DatabaseSync(E2E_DB.analytics);
   try {
     const run = db
       .prepare("SELECT COUNT(*) AS n FROM sync_run WHERE term = ? AND started_at >= ?")

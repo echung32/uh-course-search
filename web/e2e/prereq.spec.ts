@@ -8,6 +8,7 @@ import {
   type ResolveContext,
 } from "../src/lib/prereq/resolve";
 import { localSqliteD1 } from "../src/lib/db/client";
+import { E2E_DB } from "./db-files";
 import { buildPrereqGraph, getPrimaryActiveTerm } from "../src/lib/ingest/prereqGraph";
 import { getPrereqSubgraph } from "../src/lib/db/prereqQueries";
 
@@ -135,7 +136,7 @@ test.describe("prereq builder", () => {
   });
 
   test("getPrimaryActiveTerm picks the newest non-extension active term", async () => {
-    const db = localSqliteD1();
+    const db = localSqliteD1(E2E_DB.search);
     const codes = ["991640", "991643", "991710", "991713"]; // Summer, Summer Ext, Fall, Fall Ext
     for (const c of codes) await db.prepare("DELETE FROM term WHERE code = ?").bind(c).run();
     const rows: Array<[string, string]> = [
@@ -156,8 +157,8 @@ test.describe("prereq builder", () => {
   });
 
   test("buildPrereqGraph emits edges with offered/dangling flags", async () => {
-    // Uses the same local D1 the read-path fixtures live in (D1_MODE=local).
-    const db = localSqliteD1();
+    // Uses the e2e search DB the read-path fixtures live in.
+    const db = localSqliteD1(E2E_DB.search);
     const term = "999999"; // throwaway term, cleaned up at end
     await db.prepare("DELETE FROM course_section WHERE term = ?").bind(term).run();
     await db.prepare("DELETE FROM course WHERE term = ?").bind(term).run();
@@ -227,7 +228,7 @@ test.describe("prereq builder", () => {
     // ("Information&amp; Computer Sciences") while course.prerequisites text is
     // decoded ("Information& Computer Sciences"). Without normalization the map
     // lookup misses and every such subject falls to nonCourse → zero edges.
-    const db = localSqliteD1();
+    const db = localSqliteD1(E2E_DB.search);
     const term = "999997"; // unique throwaway term
     for (const t of ["course_section", "course", "course_prereq", "prereq_edge", "subject"]) {
       await db.prepare(`DELETE FROM ${t} WHERE term = ?`).bind(term).run();
@@ -283,7 +284,7 @@ test.describe("prereq builder", () => {
   });
 
   test("getPrereqSubgraph walks prereqs to depth and cycle-guards", async () => {
-    const db = localSqliteD1();
+    const db = localSqliteD1(E2E_DB.search);
     const term = "999998";
     for (const t of ["prereq_edge", "course_prereq", "course_section"]) {
       await db.prepare(`DELETE FROM ${t} WHERE term = ?`).bind(term).run();

@@ -166,24 +166,6 @@ export interface DetailRefreshOptions {
   runBreaker?: RunBreaker;
 }
 
-/**
- * RefreshWorkflow only (it still fetches whole-row details via syncDetails in
- * bounded chunk steps): B1 (new ∪ structural) first, then the stalest CRNs by
- * `restrictions_synced_at` (never-fetched first), deduped and capped at the
- * restrictions cap so a cold-start / high-change term can't enqueue an
- * unbounded details phase.
- */
-export async function planTermDetailCrns(
-  db: D1Like,
-  term: string,
-  diff: SectionDiff
-): Promise<string[]> {
-  const cap = rollingCaps().restrictions;
-  const b1 = dedupe([...diff.newCrns, ...diff.structuralCrns]).slice(0, cap);
-  const stale = await getStaleSectionCrns(db, term, "restrictions_synced_at", cap - b1.length, b1);
-  return [...b1, ...stale];
-}
-
 export interface DetailRefreshResult {
   detailFetchedCrns: string[];
   restrictionsRolled: number;
@@ -236,7 +218,7 @@ export async function refreshTermDetails(
       await deleteSectionDetails(db, term, diff.droppedCrns);
     }
 
-    // B1 = new ∪ structural, capped like the old planTermDetailCrns so a cold-
+    // B1 = new ∪ structural, capped at the restrictions cap so a cold-
     // start term (every section "new") can't trigger an unbounded pass; CRNs
     // past the cap have no stamps, so the rolling cursors pick them up first.
     const b1 = dedupe([...diff.newCrns, ...diff.structuralCrns]).slice(0, caps.restrictions);

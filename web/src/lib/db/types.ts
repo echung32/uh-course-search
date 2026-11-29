@@ -1,11 +1,11 @@
 /**
- * Neutral D1 surface shared by the read path (native `env.DB` binding, see
- * `binding.ts`) and the Node ingestion backends (REST / local sqlite, see
+ * Neutral DB surface shared by the Worker read path (the SQL gateway client,
+ * see `binding.ts` / `gatewayClient.ts`) and the Node side (`node:sqlite`, see
  * `client.ts`). This module imports nothing so it can be pulled into the Worker
  * bundle without dragging in `node:sqlite`.
  *
- * The interfaces mirror the subset of Cloudflare's native `D1Database` we use;
- * the native binding satisfies them structurally.
+ * The interfaces mirror the subset of Cloudflare's `D1Database` API the app
+ * was written against (it lived on D1 until 2026-11); the names are historical.
  */
 export interface D1Result<T = Record<string, unknown>> {
   results: T[];

@@ -1,11 +1,12 @@
 /**
  * Worker-side DB access — the read path's only DB entry point.
  *
- * Two backends behind the same `D1Like` surface:
- *   - the home SQL gateway (`gatewayD1`, over Cloudflare Tunnel + Access) when
- *     `DB_GATEWAY_URL` is set — production since the move off D1 (see
- *     docs/superpowers/specs/2026-11-24-home-backend-design.md);
- *   - otherwise the native D1 bindings `env.DB` / `env.ANALYTICS_DB`.
+ * Both databases are SQLite files behind the home SQL gateway (`gatewayD1`,
+ * over Cloudflare Tunnel + Access; see
+ * docs/superpowers/specs/2026-11-24-home-backend-design.md). The Worker has no
+ * D1 bindings, so `DB_GATEWAY_URL` (+ `DB_GATEWAY_SECRET`, and the Access
+ * service token in production) must be set — locally via `.dev.vars` pointing
+ * at `yarn dev:gateway`.
  *
  * `import { env }` from `cloudflare:workers` gives global access to bindings and
  * vars/secrets (works in `astro dev`, `wrangler dev`, and the deployed Worker).
@@ -23,11 +24,16 @@ import type { RateLimiter } from "@/lib/mcp/gate";
 type GatewayDb = "search" | "analytics";
 const gateways = new Map<GatewayDb, D1Like>();
 
-/** The gateway-backed client for `db`, or null when DB_GATEWAY_URL is unset. */
-function gatewayFor(db: GatewayDb): D1Like | null {
+/** The gateway-backed client for `db`. Throws when DB_GATEWAY_URL is unset. */
+function gatewayFor(db: GatewayDb): D1Like {
   const e = env as Record<string, unknown>;
   const url = e.DB_GATEWAY_URL;
-  if (typeof url !== "string" || url === "") return null;
+  if (typeof url !== "string" || url === "") {
+    throw new Error(
+      "DB_GATEWAY_URL is not set: the Worker reads its databases through the SQL gateway " +
+        "(locally: run `yarn dev:gateway` and copy .dev.vars.example to .dev.vars)"
+    );
+  }
   let client = gateways.get(db);
   if (!client) {
     client = gatewayD1({
@@ -42,22 +48,14 @@ function gatewayFor(db: GatewayDb): D1Like | null {
   return client;
 }
 
+/** The search database. */
 export function getDb(): D1Like {
-  const gw = gatewayFor("search");
-  if (gw) return gw;
-  const db = (env as { DB?: unknown }).DB;
-  if (!db) throw new Error("D1 binding `DB` is not available on env");
-  // The native D1Database implements prepare/bind/first/all/run/batch.
-  return db as D1Like;
+  return gatewayFor("search");
 }
 
-/** The analytics rollup database (uh-analytics-db). Read path only. */
+/** The analytics rollup database. Read path only. */
 export function getAnalyticsDb(): D1Like {
-  const gw = gatewayFor("analytics");
-  if (gw) return gw;
-  const db = (env as { ANALYTICS_DB?: unknown }).ANALYTICS_DB;
-  if (!db) throw new Error("D1 binding `ANALYTICS_DB` is not available on env");
-  return db as D1Like;
+  return gatewayFor("analytics");
 }
 
 /**

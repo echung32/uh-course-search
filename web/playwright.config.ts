@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Playwright config for the UH course-search web app.
  *
- * Read-path tests run the full Astro SSR stack against a seeded local D1
- * (see e2e/global-setup.ts) — searches are served from the database, not SIS.
+ * Read-path tests run the full Astro SSR stack against seeded SQLite files
+ * served through the SQL gateway (see e2e/global-setup.ts, e2e/db-files.ts) — searches are served from the database, not SIS.
  * The ingestion test (e2e/ingest.spec.ts) drives the Banner-facing sync against
  * the local mock SIS server (e2e/mock-sis-server.mjs), which the app reaches via
  * SIS_BASE_URL. Nothing here touches the live UH host.
@@ -14,14 +14,11 @@ const MOCK_SIS_PORT = 9999;
 const APP_PORT = Number(process.env.E2E_APP_PORT ?? 4321);
 const SIS_BASE_URL = `http://127.0.0.1:${MOCK_SIS_PORT}/StudentRegistrationSsb`;
 const ADMIN_SECRET = "e2e-admin-secret";
-// e2e seeds and mutates its own throwaway D1 here — NOT the default
-// `.wrangler/state` the dev server reads — so a test run never clobbers the real
-// data developers keep locally. global-setup.ts hardcodes the same path.
+// wrangler dev's local state (the SESSION KV namespace) for e2e, kept apart from
+// the default `.wrangler/state` a dev server uses.
 const E2E_PERSIST = ".wrangler-e2e";
 // The Worker reaches the DB through the home SQL gateway (production's path),
-// run here over the e2e files by e2e/gateway-server.ts. E2E_NATIVE_D1=1 skips
-// the gateway and serves from the native local D1 bindings instead.
-const NATIVE_D1 = process.env.E2E_NATIVE_D1 === "1";
+// run here over the e2e files by e2e/gateway-server.ts.
 const GATEWAY_PORT = 8788;
 const GATEWAY_COUNTER_PORT = 8789;
 const GATEWAY_SECRET = "e2e-gateway-secret";
@@ -69,23 +66,19 @@ export default defineConfig({
       env: { MOCK_SIS_PORT: String(MOCK_SIS_PORT) },
       stdout: "pipe",
     },
-    ...(NATIVE_D1
-      ? []
-      : [
-          {
-            command: `yarn tsx e2e/gateway-server.ts`,
-            url: `http://127.0.0.1:${GATEWAY_PORT}/healthz`,
-            reuseExistingServer: !process.env.CI,
-            env: {
-              GATEWAY_PORT: String(GATEWAY_PORT),
-              GATEWAY_COUNTER_PORT: String(GATEWAY_COUNTER_PORT),
-              GATEWAY_SECRET,
-            },
-            stdout: "pipe" as const,
-          },
-        ]),
     {
-      // Run the built Worker under wrangler dev (local D1 binding) — the same
+      command: `yarn tsx e2e/gateway-server.ts`,
+      url: `http://127.0.0.1:${GATEWAY_PORT}/healthz`,
+      reuseExistingServer: !process.env.CI,
+      env: {
+        GATEWAY_PORT: String(GATEWAY_PORT),
+        GATEWAY_COUNTER_PORT: String(GATEWAY_COUNTER_PORT),
+        GATEWAY_SECRET,
+      },
+      stdout: "pipe",
+    },
+    {
+      // Run the built Worker under wrangler dev — the same
       // artifact that deploys. Config reaches the Worker via `--var` (wrangler
       // populates process.env from vars); Playwright's `env:` would only set the
       // parent process and never reach the worker runtime. Vars:
@@ -109,10 +102,8 @@ export default defineConfig({
         ` --var EDGE_CACHE:0` +
         ` --var CRSEAVAIL:1 --var CRSEAVAIL_BASE_URL:http://127.0.0.1:${MOCK_SIS_PORT}/crseavail/api` +
         ` --var CRSEAVAIL_DELAY_MS:0` +
-        (NATIVE_D1
-          ? ""
-          : ` --var DB_GATEWAY_URL:http://127.0.0.1:${GATEWAY_PORT}` +
-            ` --var DB_GATEWAY_SECRET:${GATEWAY_SECRET}`),
+        ` --var DB_GATEWAY_URL:http://127.0.0.1:${GATEWAY_PORT}` +
+        ` --var DB_GATEWAY_SECRET:${GATEWAY_SECRET}`,
       url: `http://127.0.0.1:${APP_PORT}`,
       reuseExistingServer: !process.env.CI,
       stdout: "pipe",
