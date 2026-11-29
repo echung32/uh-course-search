@@ -1,7 +1,7 @@
 /**
  * Worker-side `D1Like` backed by the home SQL gateway (web/gateway/server.ts),
- * reached over Cloudflare Tunnel + Access. Same shape as `client.ts`'s
- * `remoteD1` (which targets the D1 REST API), but:
+ * reached over Cloudflare Tunnel + Access. Same `D1Like` surface as the Node
+ * `localSqliteD1`, plus:
  *   - `batch()` is one request and atomic (the gateway runs it in a transaction);
  *   - every call has a hard timeout so a down/hung home server fails the
  *     request fast instead of hanging it;

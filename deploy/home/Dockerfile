@@ -3,7 +3,7 @@
 #   docker compose -f deploy/home/compose.yaml build
 FROM node:24-bookworm-slim
 
-# sqlite3: one-time import of the D1 export + ad-hoc inspection.
+# sqlite3: ad-hoc inspection.
 # tzdata:  supercronic schedules in TZ (Pacific/Honolulu, set in compose.yaml).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends sqlite3 tzdata ca-certificates curl \

@@ -545,10 +545,3 @@ test("db:backup failing mid-run keeps the existing same-day copy", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
-
-test("RefreshWorkflow is disabled while the home gateway is active", async () => {
-  const { workflowRefreshDisabled } = await import("../src/workflows/refreshGuard");
-  expect(workflowRefreshDisabled({ DB_GATEWAY_URL: "https://db.example" })).toMatch(/home/i);
-  expect(workflowRefreshDisabled({ DB_GATEWAY_URL: "" })).toBeNull();
-  expect(workflowRefreshDisabled({})).toBeNull();
-});

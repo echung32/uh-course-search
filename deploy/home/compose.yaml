@@ -43,4 +43,3 @@ services:
       - ./data:/data
     environment:
       TZ: Pacific/Honolulu
-      D1_MODE: local

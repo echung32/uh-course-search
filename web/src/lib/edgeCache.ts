@@ -63,7 +63,7 @@ export function termCacheProfile(meta: TermSyncMeta | null): CacheProfile | null
   };
 }
 
-/** Analytics dashboard TTL: rollups recompute once daily (RefreshWorkflow). */
+/** Analytics dashboard TTL: rollups recompute once daily (`yarn ingest daily`). */
 export const ANALYTICS_TTL_S = 24 * 3600;
 
 /**

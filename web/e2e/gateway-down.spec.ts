@@ -11,13 +11,12 @@ test.describe("home backend unreachable", () => {
   // Not serial: every route must report on its own (the suite runs on one worker).
   test.beforeEach(({ browserName }, testInfo) => {
     testInfo.skip(browserName !== "chromium", "toggles shared server state");
-    testInfo.skip(process.env.E2E_NATIVE_D1 === "1", "no gateway in native-D1 mode");
   });
   test.beforeAll(async () => {
-    if (process.env.E2E_NATIVE_D1 !== "1") await fetch(CONTROL, { method: "POST" });
+    await fetch(CONTROL, { method: "POST" });
   });
   test.afterAll(async () => {
-    if (process.env.E2E_NATIVE_D1 !== "1") await fetch(CONTROL, { method: "DELETE" });
+    await fetch(CONTROL, { method: "DELETE" });
   });
 
   for (const path of [

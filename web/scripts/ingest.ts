@@ -1,15 +1,15 @@
 /**
- * Node ingestion CLI — the Banner → D1 write path.
+ * Node ingestion CLI — the Banner → SQLite write path.
  *
  * Ingestion runs from Node (not the Worker): the full-catalog sync and details
  * passes can run for many minutes, far past the Workers CPU limit. This CLI
- * builds a D1 client from `lib/db/client` (the REST or local-sqlite backend,
- * selected by D1_MODE) and drives the same `lib/ingest/*` functions the admin
- * routes used to call inline.
+ * opens the SQLite files through `lib/db/client` and drives the same
+ * `lib/ingest/*` functions the admin routes used to call inline.
  *
  * Env (load `.env` first, e.g. `set -a; . ./.env; set +a`):
- *   D1_MODE=remote   + CLOUDFLARE_ACCOUNT_ID / D1_DATABASE_ID / CLOUDFLARE_API_TOKEN
- *   D1_MODE=local    (default) writes the wrangler local D1 file
+ *   SEARCH_D1_LOCAL_FILE / ANALYTICS_D1_LOCAL_FILE
+ *                    the database files (default .data/search.sqlite and
+ *                    .data/analytics.sqlite; create them with `yarn db:init`)
  *   SIS_BASE_URL     Banner host (defaults to the live UH host)
  *
  * Usage:
@@ -26,7 +26,7 @@
  *   yarn ingest crseavail-parity --term 202710   (read-only; calls crseavail even with CRSEAVAIL unset)
  *
  * `daily` is the home server's scheduled entry point (compose `cron` service):
- * the RefreshWorkflow sequence — refresh the term list + every mutable term,
+ * refresh the term list + every mutable term,
  * recompute each refreshed term's analytics rollups, rebuild the primary
  * prerequisite graph. Each term's summary carries the per-fragment rolled
  * counts and the crseavail health (`crseavail`: crseavail | degraded | off).

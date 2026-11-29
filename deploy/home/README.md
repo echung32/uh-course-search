@@ -39,6 +39,13 @@ If the server already runs its services from a single compose file, copy the
 
 ## Cutover runbook
 
+> **Historical — do not re-run.** The cutover ran on 2026-11-24. On 2026-11-28
+> the Worker's D1 bindings and the `RefreshWorkflow` were removed and the D1
+> databases deleted, so steps 2–4 and 8 (and the rollback) describe a state that
+> no longer exists: the Worker now throws on every read without its gateway
+> secrets. To move or rebuild the backend, follow **Rebuilding the backend**
+> below instead.
+
 Run steps 1 and 3–7 on the server from `deploy/home/`, and steps 2 and 8 from a
 machine with wrangler auth.
 
@@ -115,15 +122,28 @@ machine with wrangler auth.
    ```
    Load the site and run one search. `wrangler tail` should show no `DB gateway` errors.
 
-   Then check the old Workflow cron. Open Dashboard → Workers & Pages →
-   Workflows → `uh-course-search-refresh` → Triggers. `wrangler.jsonc` no longer
-   sets a schedule, but an earlier deploy's cron can linger there. Remove it if
-   present. It's harmless either way: while `DB_GATEWAY_URL` is set,
-   `RefreshWorkflow` exits immediately (`src/workflows/refreshGuard.ts`), so it
-   can't refresh alongside the home cron.
 9. **First refresh.** Run `docker compose exec cron /app/deploy/home/run-daily.sh` and confirm a new `sync_run` row. After this, the crontab runs it nightly.
 
-**Rollback:** `wrangler secret delete DB_GATEWAY_URL` and then `yarn deploy` returns the Worker to the D1 bindings. Those are read-only while over the Free cap, and frozen at 2026-10-11. After 7 clean days, remove the `d1_databases` bindings from `wrangler.jsonc` and delete both D1 databases.
+**Rollback:** none since 2026-11-28. The Worker has no D1 bindings, so it needs the gateway to serve anything.
+
+## Rebuilding the backend
+
+The Worker reads only through the gateway, so the site is down until the new
+backend answers at the same `<gateway-host>`.
+
+1. Build as in cutover step 1.
+2. Restore the newest nightly copies (`backups/search-YYYY-MM-DD.sqlite`, `backups/analytics-YYYY-MM-DD.sqlite`)
+   to `data/db/search.sqlite` and `data/db/analytics.sqlite`, then apply any newer migrations:
+   ```bash
+   docker compose run --rm cron yarn db:migrate-sqlite --db search --file /data/db/search.sqlite
+   docker compose run --rm cron yarn db:migrate-sqlite --db analytics --file /data/db/analytics.sqlite
+   ```
+3. Start and check as in cutover steps 5–7 (skip step 7's exact term count).
+   Keep the same `GATEWAY_SECRET`, or update the Worker's `DB_GATEWAY_SECRET` to match.
+4. If the hostname or Access service token changed, update the Worker secrets
+   (`DB_GATEWAY_SECRET`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, then
+   `DB_GATEWAY_URL` last). Each `wrangler secret put` redeploys the Worker.
+5. Run one daily refresh as in cutover step 9 to catch up on the days since the backup.
 
 ## Operations
 

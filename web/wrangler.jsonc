@@ -3,8 +3,7 @@
   // Must match the GitHub-connected Workers service so Workers Builds deploys to
   // it (dash: workers/services/view/uh-course-search).
   "name": "uh-course-search",
-  // Custom Worker entry that re-exports the adapter's request handler as `fetch`
-  // plus the RefreshWorkflow class for the daily cron-triggered Workflow binding.
+  // Custom Worker entry that re-exports the adapter's request handler as `fetch`.
   "main": "./src/worker.ts",
   "compatibility_date": "2026-06-01",
   // nodejs_compat_populate_process_env makes Worker vars/secrets readable via
@@ -15,46 +14,12 @@
   // per-deployment Preview URLs (no preview/PR deploys — branch builds are off too).
   "workers_dev": false,
   "preview_urls": false,
-  // Native D1 binding for the read path (replaces the HTTP-API shim, which now
-  // serves only the Node ingestion CLI). `migrations_dir` keeps `wrangler d1
-  // migrations apply` working.
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "uh-course-search-db",
-      "database_id": "ef6df010-9587-4a18-82f7-d07251d90056",
-      "migrations_dir": "./migrations"
-    },
-    {
-      "binding": "ANALYTICS_DB",
-      "database_name": "uh-analytics-db",
-      "database_id": "cade1759-2481-4f97-966a-6f0afc3750ee",
-      "migrations_dir": "./migrations-analytics"
-    }
-  ],
-  // No "limits" block: custom Worker limits (e.g. the old `subrequests: 50000`,
-  // which let RefreshWorkflow run Tier A inside the Worker) are Workers Paid only —
-  // on Free the deploy is rejected ("CPU limits are not supported", code 100328).
-  // The refresh now runs on the home server (`yarn ingest daily`), so the Worker
-  // only needs the default per-request budget (~50 subrequests on Free).
-  // RefreshWorkflow binding, kept UNSCHEDULED: the daily refresh now runs on the
-  // home server (`yarn ingest daily` from the compose `cron` service at 22:00 HST,
-  // see deploy/home/) because Free-plan Workers can't make the hundreds of
-  // Banner subrequests a sync step needs. History: the schedule was 08:00 UTC =
-  // 22:00 HST, chosen to finish before Banner's ~02:00 HST maintenance window and
-  // never overlap the next fire. Set `"schedules": ["0 8 * * *"]` to move the
-  // refresh back onto Workers (needs Workers Paid).
-  "workflows": [
-    {
-      "binding": "REFRESH_WORKFLOW",
-      "name": "uh-course-search-refresh",
-      "class_name": "RefreshWorkflow"
-      // No `schedules`. Wrangler rejects an empty array, and omitting the field
-      // may leave a previously deployed cron in place. So RefreshWorkflow.run
-      // also exits immediately while DB_GATEWAY_URL is set (refreshGuard.ts):
-      // a leftover cron can't double-refresh alongside the home cron.
-    }
-  ],
+  // No D1 bindings: both databases are SQLite files on the home server, which
+  // the Worker reaches through the SQL gateway (DB_GATEWAY_URL + secrets; see
+  // src/lib/db/binding.ts and deploy/home/README.md). No "limits" block either:
+  // custom Worker limits are Workers Paid only, and the Worker needs only the
+  // default per-request budget (~50 subrequests on Free). The daily refresh runs
+  // on the home server (`yarn ingest daily`), not on Workers.
   // Cloudflare native Rate Limiting binding (GA) for the MCP server. Gates
   // `tools/call` per client IP at 30/min (period must be 10 or 60s). Per-colo,
   // not globally exact — fine for abuse prevention. namespace_id is an arbitrary
@@ -77,7 +42,6 @@
     "SECTION_LAZY_FETCH": "1",
     "COURSE_TEXT_LAZY": "1",
     "EDGE_CACHE": "1",
-    "LOG_SOURCE": "0",
-    "REFRESH_ROLLING_DETAIL_CRNS": "1500"
+    "LOG_SOURCE": "0"
   }
 }
