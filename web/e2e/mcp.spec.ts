@@ -72,6 +72,51 @@ test("search_sections requires term (-32602)", async ({ request }) => {
   expect(body.error.code).toBe(-32602);
 });
 
+test("search_sections rejects a wrongly-typed arg with -32602 naming it", async ({ request }) => {
+  const { body } = await rpc(request, call("search_sections", { term: "202710", openOnly: "true" }));
+  expect(body.error.code).toBe(-32602);
+  expect(body.error.message).toContain("openOnly");
+});
+
+test("search_sections rejects an unknown arg with -32602", async ({ request }) => {
+  const { body } = await rpc(request, call("search_sections", { term: "202710", attributes: ["WI"] }));
+  expect(body.error.code).toBe(-32602);
+});
+
+test("get_prereq_graph rejects an unknown direction with -32602", async ({ request }) => {
+  const { body } = await rpc(
+    request,
+    call("get_prereq_graph", { course: "ICS311", campus: "University of Hawaii at Manoa", direction: "sideways" })
+  );
+  expect(body.error.code).toBe(-32602);
+});
+
+test("tools/call search_sections with arguments omitted -> -32602", async ({ request }) => {
+  const { body } = await rpc(request, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: "search_sections" },
+  });
+  expect(body.error.code).toBe(-32602);
+});
+
+test("tools/call search_sections with arguments: [] -> -32602", async ({ request }) => {
+  const { body } = await rpc(request, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: "search_sections", arguments: [] },
+  });
+  expect(body.error.code).toBe(-32602);
+});
+
+test("tools/call list_terms with arguments omitted returns a result", async ({ request }) => {
+  const { body } = await rpc(request, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_terms" } });
+  expect(body.error).toBeUndefined();
+  expect(Array.isArray(payload(body.result))).toBe(true);
+});
+
 test("get_course returns catalog facts for a seeded course", async ({ request }) => {
   const { body } = await rpc(
     request,
