@@ -2,7 +2,7 @@
  * GET /api/filters?term=<code>&kind=<kind>
  *
  * Server-driven filter-option menus (campus, college, department, …) served from
- * D1's filter_option table. Returns [{ code, description }].
+ * the filter_option table. Returns [{ code, description }].
  */
 import type { APIRoute } from "astro";
 import { readTermMeta } from "@/lib/api/termMeta";
@@ -48,7 +48,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   // Menus for a backfilled term only change on (re)sync, so they're edge-cached
   // under the sync-versioned key. Dynamic terms stay uncached so the lazy
-  // subject enumeration above keeps reaching D1/Banner.
+  // subject enumeration above keeps reaching the DB/Banner.
   const read = await readTermMeta(term);
   if (!read.ok) return read.response;
   const meta = read.meta;

@@ -12,7 +12,7 @@
  * Three terms in a row with no progress (or a throw) end the invocation. A
  * forced `term` runs regardless, only that term, and its errors propagate.
  */
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { listTermsWithGaps } from "@/lib/db/queries";
 import { captureTerm, type CaptureResult } from "./capture";
 import { newRunBreaker } from "./courseFacts";
@@ -74,7 +74,7 @@ export interface BackfillResult {
 }
 
 export async function backfillNextTerm(
-  db: D1Like,
+  db: SqlDb,
   options: BackfillOptions = {}
 ): Promise<BackfillResult> {
   const log = options.log ?? (() => {});

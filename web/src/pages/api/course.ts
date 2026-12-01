@@ -2,7 +2,7 @@
  * GET /api/course?term=<code>&campus=<description>&subject=<code>&courseNumber=<n>
  *
  * Catalog facts for one course at one campus (academic college/department,
- * grading modes, catalog schedule types, credit breakdown) from D1's course
+ * grading modes, catalog schedule types, credit breakdown) from the course
  * table. Campus is required — the same subject+course at a different campus is a
  * different catalog entry. Returns 404 if not ingested.
  */

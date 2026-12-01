@@ -1,7 +1,7 @@
 /**
- * Worker-side `D1Like` backed by the home SQL gateway (web/gateway/server.ts),
- * reached over Cloudflare Tunnel + Access. Same `D1Like` surface as the Node
- * `localSqliteD1`, plus:
+ * Worker-side `SqlDb` backed by the home SQL gateway (web/gateway/server.ts),
+ * reached over Cloudflare Tunnel + Access. Same `SqlDb` surface as the Node
+ * `localSqliteDb`, plus:
  *   - `batch()` is one request and atomic (the gateway runs it in a transaction);
  *   - every call has a hard timeout so a down/hung home server fails the
  *     request fast instead of hanging it;
@@ -9,7 +9,7 @@
  *
  * Ships in the Worker bundle — must not import any `node:*` module.
  */
-import type { D1Like, D1PreparedStatement, D1Result } from "./types";
+import type { SqlDb, SqlStatement, SqlResult } from "./types";
 
 export interface GatewayConfig {
   url: string;
@@ -25,13 +25,13 @@ interface RawStatement {
   params: unknown[];
 }
 
-interface BoundStatement extends D1PreparedStatement {
+interface BoundStatement extends SqlStatement {
   readonly raw: RawStatement;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-async function post(cfg: GatewayConfig, statements: RawStatement[], batch: boolean): Promise<D1Result[]> {
+async function post(cfg: GatewayConfig, statements: RawStatement[], batch: boolean): Promise<SqlResult[]> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${cfg.secret}`,
@@ -47,7 +47,7 @@ async function post(cfg: GatewayConfig, statements: RawStatement[], batch: boole
     signal: AbortSignal.timeout(cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS),
   });
   const text = await res.text();
-  let json: { results?: D1Result[]; error?: string } | null = null;
+  let json: { results?: SqlResult[]; error?: string } | null = null;
   try {
     json = JSON.parse(text);
   } catch {
@@ -73,21 +73,21 @@ function statement(cfg: GatewayConfig, sql: string, params: unknown[]): BoundSta
       if (!row) return null;
       return (colName ? (row[colName] as T) : (row as T)) ?? null;
     },
-    async all<T>(): Promise<D1Result<T>> {
-      return (await one()) as D1Result<T>;
+    async all<T>(): Promise<SqlResult<T>> {
+      return (await one()) as SqlResult<T>;
     },
-    async run(): Promise<D1Result> {
+    async run(): Promise<SqlResult> {
       return one();
     },
   };
 }
 
-export function gatewayD1(cfg: GatewayConfig): D1Like {
+export function gatewayDb(cfg: GatewayConfig): SqlDb {
   return {
     prepare(query: string) {
       return statement(cfg, query, []);
     },
-    async batch(statements: D1PreparedStatement[]) {
+    async batch(statements: SqlStatement[]) {
       if (statements.length === 0) return [];
       return post(cfg, statements.map((s) => (s as BoundStatement).raw), true);
     },

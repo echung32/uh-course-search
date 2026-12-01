@@ -23,7 +23,7 @@ import {
   parseCourseDescription,
   parsePrerequisites,
 } from "@/lib/sis/parse/text";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { getCourseCatalog, type CourseCatalog } from "@/lib/db/queries";
 import { updateCourseDescription, updateCoursePrereqs } from "@/lib/db/upsert";
 import { tryTakeLazySlot } from "@/lib/ingest/lazyLimit";
@@ -35,7 +35,7 @@ function lazyEnabled(): boolean {
 }
 
 async function fetchAndStore(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   campus: string,
   subject: string,
@@ -106,7 +106,7 @@ async function fetchAndStore(
  * null otherwise (the caller keeps the row it already has).
  */
 export async function ensureCourseText(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   campus: string,
   subject: string,

@@ -2,7 +2,7 @@
  * Full catalog sync — the primary Banner-facing write path.
  *
  * For a term: handshake once, enumerate subjects, paginate every subject's
- * sections, and delta-write them per subject in D1 (new=insert, dropped=delete,
+ * sections, and delta-write them per subject in the DB (new=insert, dropped=delete,
  * structural=rewrite, seat-only=row UPDATE, unchanged=skip). This is the only
  * place (besides seat refresh / term refresh) that touches the live Banner API.
  *
@@ -17,7 +17,7 @@ import {
   searchCourses,
 } from "@/lib/sis/client";
 import type { AutocompleteItem, CourseSection, SisSession } from "@/lib/sis/types";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import {
   deleteSectionsAndChildren,
   finishSyncRun,
@@ -70,7 +70,7 @@ function chunkArray<T>(items: T[], size: number): T[][] {
  * minimal read needed to classify incoming sections for a delta write.
  */
 async function readSubjectRawJson(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   subject: string
 ): Promise<Array<{ crn: string; rawJson: string }>> {
@@ -128,7 +128,7 @@ export interface SyncResult {
  * Returns the full subject list (AutocompleteItem = { code, description }).
  */
 export async function enumerateSyncSubjects(
-  db: D1Like,
+  db: SqlDb,
   termCode: string
 ): Promise<AutocompleteItem[]> {
   const session = await establishSession(termCode);
@@ -159,7 +159,7 @@ export interface BatchResult {
  * never throws for a subject failure — it logs + marks partial.
  */
 export async function syncSubjectBatch(
-  db: D1Like,
+  db: SqlDb,
   termCode: string,
   subjects: Array<{ code: string }>,
   options: { subjectDelayMs?: number; log?: (m: string) => void } = {}
@@ -264,7 +264,7 @@ export async function syncSubjectBatch(
 
 /** Full sync of a single term. */
 export async function syncTerm(
-  db: D1Like,
+  db: SqlDb,
   termCode: string,
   options: SyncOptions = {}
 ): Promise<SyncResult> {

@@ -5,7 +5,7 @@
  * Instead, each search fetches only the offset window(s) the user is viewing
  * live from Banner, stores the section bodies in `course_section`, and records
  * the covered window in `search_chunk` (keyed by sort order + the live-applied
- * filters). A revisit then serves from D1 (lib/db/queries.getSearchPageFromChunks);
+ * filters). A revisit then serves from the DB (lib/db/queries.getSearchPageFromChunks);
  * coverage fills incrementally as users page through. View-only terms are
  * immutable so their windows never expire; other terms revalidate after
  * PAGE_TTL_MS (seats change).
@@ -31,7 +31,7 @@ import {
   getTermSyncMeta,
   type TermSyncMeta,
 } from "@/lib/db/queries";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import type { SearchParams, SisSession } from "@/lib/sis/types";
 import { logSis } from "@/lib/log";
 import { searchDeadlineMs, withDeadline } from "@/lib/ingest/deadline";
@@ -59,7 +59,7 @@ function normalizeSort(params: SearchParams): {
  * windows already have a cached copy (fresh or stale).
  */
 async function staleOrMissingChunks(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   sig: string,
   sortColumn: string,
@@ -95,7 +95,7 @@ async function staleOrMissingChunks(
 }
 
 async function writeChunk(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   sig: string,
   sortColumn: string,
@@ -127,7 +127,7 @@ async function writeChunk(
  * is backfilled/unknown or DYNAMIC_SYNC is off (caller uses the SQL path).
  */
 export async function ensureSearchPage(
-  db: D1Like,
+  db: SqlDb,
   params: SearchParams,
   /** The term's sync meta when the caller already read it (saves a round-trip). */
   knownMeta?: TermSyncMeta | null
@@ -173,7 +173,7 @@ export async function ensureSearchPage(
  * Banner and avoids a handshake per window), storing each as it lands.
  */
 async function fillChunks(
-  db: D1Like,
+  db: SqlDb,
   params: SearchParams,
   sig: string,
   sortColumn: string,

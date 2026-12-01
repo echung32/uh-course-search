@@ -3,7 +3,7 @@
  * table hides a meeting's dates when they match it, so Fall/Spring rows stay
  * clean while summer sessions and off-range meetings show theirs.
  */
-import type { D1Like } from "./types";
+import type { SqlDb } from "./types";
 import type { DateRange } from "@/lib/sis/types";
 
 /** The top date range must cover at least this share of a term's meetings. */
@@ -26,7 +26,7 @@ export function pickUsualDateRange(rows: DateRangeCount[]): DateRange | null {
 }
 
 /** Recomputes and stores `term.usual_start_date/usual_end_date` (both NULL when none). */
-export async function refreshTermUsualDates(db: D1Like, term: string): Promise<DateRange | null> {
+export async function refreshTermUsualDates(db: SqlDb, term: string): Promise<DateRange | null> {
   const { results } = await db
     .prepare(
       "SELECT begin_date, end_date, COUNT(*) AS n FROM section_meeting WHERE term = ? GROUP BY begin_date, end_date"
@@ -49,7 +49,7 @@ export async function refreshTermUsualDates(db: D1Like, term: string): Promise<D
  * markTermSynced → refreshTermUsualDates with the full section set).
  */
 export async function refreshAllUsualDates(
-  db: D1Like
+  db: SqlDb
 ): Promise<{ term: string; range: DateRange | null }[]> {
   const { results } = await db
     .prepare("SELECT code FROM term WHERE last_synced_at IS NOT NULL ORDER BY code")

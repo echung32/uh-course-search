@@ -1,10 +1,10 @@
 # Home backend (Docker Compose)
 
-The Cloudflare Worker serves the site. Its database lives here: two SQLite
-files behind a small authenticated **SQL gateway**, reached through your
-host-level `cloudflared` tunnel + Cloudflare Access. A `cron` container runs the
-daily Banner refresh, the daytime term capture and nightly backups against the
-same files.
+The Cloudflare Worker serves the site. Its data lives here: two SQLite files
+behind a small authenticated **SQL gateway**, reached through the host's
+`cloudflared` tunnel + Cloudflare Access. A `cron` container runs the daily
+Banner refresh, the daytime term capture and nightly backups against the same
+files.
 
 ```
 Worker ──(Access service token + bearer)──▶ <gateway-host> ──▶ host cloudflared
@@ -13,7 +13,9 @@ cron container (22:00 HST: yarn ingest daily · 09/13/17:00 HST: yarn ingest bac
                 · 04:00 HST: yarn db:backup) ──▶ same files
 ```
 
-Design + rationale: `docs/superpowers/specs/2026-11-24-home-backend-design.md`.
+The Worker has no database of its own: every read goes through the gateway, so
+the site is down whenever the gateway is. Design + rationale:
+`docs/superpowers/specs/2026-11-24-home-backend-design.md`.
 
 ## Files
 
@@ -37,57 +39,38 @@ If the server already runs its services from a single compose file, copy the
 - Put the data wherever that host keeps app data.
 - If an offsite backup tool (restic, …) already copies that location, **exclude the live `db/` directory**, since copying a SQLite file mid-write can give an inconsistent copy. Let the tool pick up the consistent nightly copies in `backups/` instead, and lower `BACKUP_KEEP_DAYS`.
 
-## Cutover runbook
+## Setup
 
-> **Historical — do not re-run.** The cutover ran on 2026-11-24. On 2026-11-28
-> the Worker's D1 bindings and the `RefreshWorkflow` were removed and the D1
-> databases deleted, so steps 2–4 and 8 (and the rollback) describe a state that
-> no longer exists: the Worker now throws on every read without its gateway
-> secrets. To move or rebuild the backend, follow **Rebuilding the backend**
-> below instead.
+Use this to stand the backend up on a new host, or to rebuild it. Run steps 1–5
+on the server from `deploy/home/`.
 
-Run steps 1 and 3–7 on the server from `deploy/home/`, and steps 2 and 8 from a
-machine with wrangler auth.
-
-1. **Build.** Clone the repo, then:
+1. **Build.**
    ```bash
-   cd deploy/home
    cp env.example .env            # set GATEWAY_SECRET=$(openssl rand -hex 32)
    mkdir -p data/db data/backups
    sudo chown -R 1000:1000 data   # the containers run as uid 1000 (node)
    docker compose build
    ```
-2. **Export D1.** The export only reads, so it works while D1 is over its cap.
+2. **Load the data.** Either restore the newest nightly copies, or start empty.
+   - **Restore:** copy `backups/search-YYYY-MM-DD.sqlite` and
+     `backups/analytics-YYYY-MM-DD.sqlite` to `data/db/search.sqlite` and
+     `data/db/analytics.sqlite`.
+   - **Empty:** the migrate step below creates both files. The term list fills
+     on the first daily refresh (step 6), and older terms are served on demand
+     from Banner by the page cache until the capture backfills them.
+
+   Then apply any pending migrations:
    ```bash
-   cd web
-   wrangler d1 export uh-course-search-db --remote --output search.sql
-   wrangler d1 export uh-analytics-db --remote --output analytics.sql
+   docker compose run --rm cron yarn db:migrate-sqlite --db search --file /data/db/search.sqlite
+   docker compose run --rm cron yarn db:migrate-sqlite --db analytics --file /data/db/analytics.sqlite
    ```
-   Copy both files to the server's `deploy/home/data/`.
-3. **Import.**
-   ```bash
-   docker compose run --rm cron sh -c 'sqlite3 /data/db/search.sqlite < /data/search.sql'
-   docker compose run --rm cron sh -c 'sqlite3 /data/db/analytics.sqlite < /data/analytics.sql'
-   ```
-4. **Verify row counts.** They must equal the 2026-11-24 baseline in the spec. Stop if any differ.
-   ```bash
-   docker compose run --rm cron sqlite3 /data/db/search.sqlite "
-     SELECT 'term',COUNT(*) FROM term UNION ALL SELECT 'course_section',COUNT(*) FROM course_section
-     UNION ALL SELECT 'section_detail',COUNT(*) FROM section_detail UNION ALL SELECT 'course',COUNT(*) FROM course
-     UNION ALL SELECT 'section_faculty',COUNT(*) FROM section_faculty UNION ALL SELECT 'section_meeting',COUNT(*) FROM section_meeting;"
-   ```
-   Then confirm nothing is pending. Both commands must print `0 pending`:
-   ```bash
-   docker compose run --rm cron yarn db:migrate-sqlite --db search --file /data/db/search.sqlite --dryRun
-   docker compose run --rm cron yarn db:migrate-sqlite --db analytics --file /data/db/analytics.sqlite --dryRun
-   ```
-   After that, delete `data/*.sql`.
-5. **Start.**
+3. **Start.**
    ```bash
    docker compose up -d
    curl -fsS 127.0.0.1:8787/healthz    # → ok
    ```
-6. **Tunnel and Access.** First check how the host's cloudflared is configured:
+   The gateway refuses to start if either database file is missing.
+4. **Tunnel and Access.** First check how the host's cloudflared is configured:
    `systemctl cat cloudflared`.
    - **Dashboard-managed tunnel**, where `ExecStart` runs `tunnel run --token …`.
      The local `config.yml` is ignored. In Zero Trust → Networks → Tunnels →
@@ -101,49 +84,30 @@ machine with wrangler auth.
    - Either way, in Zero Trust, create a service token. Then create a self-hosted
      Access application on `<gateway-host>` with a single **Service Auth** policy
      that allows only that token.
-7. **Check through the tunnel** from another machine. This should return `n: 103` (the term count).
+5. **Check through the tunnel** from another machine. This should return the
+   number of terms (`n`).
    ```bash
    curl -sS https://<gateway-host>/v1/query \
      -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" \
      -H "Authorization: Bearer $GATEWAY_SECRET" -H 'Content-Type: application/json' \
      -d '{"db":"search","batch":false,"statements":[{"sql":"SELECT COUNT(*) AS n FROM term","params":[]}]}'
    ```
-8. **Point the Worker at it.** Each `wrangler secret put` immediately redeploys
-   the live Worker, and `DB_GATEWAY_URL` is the switch that turns the gateway on.
-   So upload the three credentials **first** and the URL **last**. Otherwise the
-   site queries the gateway without credentials, and gets 401s, until the rest land.
+6. **Point the Worker at it.** Skip this when rebuilding with the same
+   hostname, `GATEWAY_SECRET` and Access service token. Otherwise, from `web/`
+   on a machine with wrangler auth, set the Worker secrets. Each
+   `wrangler secret put` immediately redeploys the live Worker, so upload the
+   credentials **first** and the URL **last**; otherwise the site queries the
+   gateway without credentials and gets 401s until the rest land.
    ```bash
-   cd web
-   yarn deploy                                  # ships this branch's code (D1 still active: no URL yet)
    wrangler secret put DB_GATEWAY_SECRET        # = GATEWAY_SECRET
    wrangler secret put CF_ACCESS_CLIENT_ID
    wrangler secret put CF_ACCESS_CLIENT_SECRET
-   wrangler secret put DB_GATEWAY_URL           # https://<gateway-host> — activates the gateway
+   wrangler secret put DB_GATEWAY_URL           # https://<gateway-host>
    ```
    Load the site and run one search. `wrangler tail` should show no `DB gateway` errors.
-
-9. **First refresh.** Run `docker compose exec cron /app/deploy/home/run-daily.sh` and confirm a new `sync_run` row. After this, the crontab runs it nightly.
-
-**Rollback:** none since 2026-11-28. The Worker has no D1 bindings, so it needs the gateway to serve anything.
-
-## Rebuilding the backend
-
-The Worker reads only through the gateway, so the site is down until the new
-backend answers at the same `<gateway-host>`.
-
-1. Build as in cutover step 1.
-2. Restore the newest nightly copies (`backups/search-YYYY-MM-DD.sqlite`, `backups/analytics-YYYY-MM-DD.sqlite`)
-   to `data/db/search.sqlite` and `data/db/analytics.sqlite`, then apply any newer migrations:
-   ```bash
-   docker compose run --rm cron yarn db:migrate-sqlite --db search --file /data/db/search.sqlite
-   docker compose run --rm cron yarn db:migrate-sqlite --db analytics --file /data/db/analytics.sqlite
-   ```
-3. Start and check as in cutover steps 5–7 (skip step 7's exact term count).
-   Keep the same `GATEWAY_SECRET`, or update the Worker's `DB_GATEWAY_SECRET` to match.
-4. If the hostname or Access service token changed, update the Worker secrets
-   (`DB_GATEWAY_SECRET`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, then
-   `DB_GATEWAY_URL` last). Each `wrangler secret put` redeploys the Worker.
-5. Run one daily refresh as in cutover step 9 to catch up on the days since the backup.
+7. **First refresh.** Run `docker compose exec cron /app/deploy/home/run-daily.sh`
+   and confirm a new `sync_run` row. This also catches up on the days since a
+   restored backup. After this, the crontab runs it nightly.
 
 ## Operations
 
@@ -153,8 +117,8 @@ backend answers at the same `<gateway-host>`.
   - **See what's left, without network calls:** `docker compose exec cron yarn ingest backfill --dryRun` lists every term with gaps and its gap count, in capture order. It reads only, so it skips the lock wrapper and works while a refresh or capture is running (through `run-capture.sh` it would just log "skipped").
   - **One term:** `docker compose exec cron /app/deploy/home/run-capture.sh --term 202700` captures just that term, even if it is being skipped.
   - **Late manual runs:** the 21:45 HST cut only applies to a run *started before* 21:45. A run started later gets its full `--maxMinutes` budget (default 180) and holds the shared lock, so the 22:00 refresh is skipped until it ends (the run logs a warning). After 21:45, pass a small budget: `docker compose exec cron /app/deploy/home/run-capture.sh --maxMinutes 10`.
-  - **crseavail:** with `CRSEAVAIL=1` (in `.env`), course facts and cross-lists come from UH's Class Availability API in bulk, falling back to Banner automatically per campus+subject when a response fails or looks wrong. Units are fetched one at a time, `CRSEAVAIL_DELAY_MS` (default 250) apart. Each fallback is logged with the unit and the reason (in `docker compose logs cron`, even with `LOG_SOURCE=0`) and recorded in `sync_run.notes` (`"crseavail":"degraded"`, `unitsFallback`). Unset it to go Banner-only. It ships **off**; see "Enabling crseavail" below.
-- **Schema changes and updates.** Migrations are baked into the image, so build first and migrate from the new image. Migrate the home DB **before** deploying a Worker that needs the new schema (e.g. the Worker that reads migration 0017's columns), and keep the cron jobs off the DB while migrating:
+- **crseavail:** with `CRSEAVAIL=1` (in `.env`), course facts and cross-lists come from UH's Class Availability API in bulk, falling back to Banner automatically per campus+subject when a response fails or looks wrong. Units are fetched one at a time, `CRSEAVAIL_DELAY_MS` (default 250) apart. Each fallback is logged with the unit and the reason (in `docker compose logs cron`, even with `LOG_SOURCE=0`) and recorded in `sync_run.notes` (`"crseavail":"degraded"`, `unitsFallback`). Unset it to go Banner-only. It ships **off**; see "Enabling crseavail" below.
+- **Updates and schema changes.** Migrations are baked into the image, so build first and migrate from the new image. The Worker deploys from `master` on its own, so when a change adds a migration the Worker reads, migrate the home DB **before** that change reaches `master`: Worker code that reads a new column fails every search until the migration has run. Keep the cron jobs off the DB while migrating:
   ```bash
   git pull
   docker compose build
@@ -164,15 +128,8 @@ backend answers at the same `<gateway-host>`.
   docker compose run --rm cron yarn db:migrate-sqlite --db analytics --file /data/db/analytics.sqlite
   docker compose up -d        # recreate gateway + cron on the new image
   ```
-  Only then (step 4) deploy the Worker: `yarn deploy` from `web/`, wherever you deploy from. Worker code that reads a new column 503s every search until the migration has run.
-
-  Migration 0017 (per-fragment freshness stamps) rewrites every `section_detail` and `course` row in one transaction, about 1 GB of writes on the full search DB. Make sure the disk has free space of at least the DB's size before running it.
-- **One-time: `0016` usual date ranges (Schedule column).** After migrating to `0016` (which also repairs NULL `section_meeting.begin_date` rows from `raw_json`), fill `term.usual_start_date/usual_end_date` for every term, then deploy the Worker:
-  ```bash
-  docker compose run --rm cron yarn ingest usual-dates     # or --term 202710 for one term
-  ```
-  Successful syncs keep mutable terms current after that. Until it runs, every meeting in the table shows its dates (the "no usual range" fallback).
-- **Rolling caps.** `REFRESH_ROLLING_DETAIL_CRNS` is now only an alias for the restrictions cap. If your `.env` sets it, replace it with `REFRESH_ROLLING_RESTRICTION_CRNS` (and see the other `REFRESH_ROLLING_*` caps in `env.example`).
+  Add `--dryRun` to a migrate command to list what is pending without applying it. A migration that rewrites large tables can write about as much as the DB's size in one transaction, so check for that much free disk first.
+- **Env var renames.** `SEARCH_D1_LOCAL_FILE` / `ANALYTICS_D1_LOCAL_FILE` are now `SEARCH_DB_FILE` / `ANALYTICS_DB_FILE`. The gateway and CLIs refuse to start while only the old names are set, so rename them in `.env` before deploying an image built after the rename. `REFRESH_ROLLING_DETAIL_CRNS` is only an alias for `REFRESH_ROLLING_RESTRICTION_CRNS`; replace it if your `.env` still sets it.
 - **Restore:** `docker compose stop`, copy a `data/backups/<db>-YYYY-MM-DD.sqlite` over `data/db/<db>.sqlite`, delete its `-wal`/`-shm` files, then `docker compose up -d`.
 - **Storage:** keep `./data` on a local disk. SQLite's WAL mode does not work on NFS/SMB mounts.
 

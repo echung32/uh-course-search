@@ -1,8 +1,8 @@
 /**
  * Edge-response cache for the read API routes, backed by the Cloudflare Cache
- * API (`caches.default`). A cache hit serves the response without touching D1 at
- * all — this is what makes the read path scale with traffic instead of with the
- * D1 rows-read budget (see docs/plans/d1-read-optimization.md).
+ * API (`caches.default`). A cache hit serves the response without touching the DB at
+ * all (no gateway round-trip), so the read path scales with traffic instead of
+ * with DB load.
  *
  * Why the Cache API and not Workers KV: the cache is per data center but shared
  * by every isolate in it (our audience is effectively single-colo), it's free
@@ -16,11 +16,11 @@
  * invalidation mechanism.
  *
  * Only responses for BACKFILLED terms are cached (termCacheProfile returns null
- * otherwise): dynamic terms mutate D1 on read (page cache / lazy fills), so
+ * otherwise): dynamic terms mutate the DB on read (page cache / lazy fills), so
  * caching their responses would freeze the very coverage a request is meant to
  * grow.
  *
- * Disabled with EDGE_CACHE=0 (e2e sets it: the ingestion specs mutate D1 mid-run
+ * Disabled with EDGE_CACHE=0 (e2e sets it: the ingestion specs mutate the DB mid-run
  * and must observe fresh reads). Outside a Cloudflare runtime `caches` is absent
  * and every call transparently degrades to uncached.
  */
@@ -51,7 +51,7 @@ export interface CacheProfile {
 
 /**
  * The cache profile for a term's responses, or null when they must not be
- * cached (unknown or dynamic term — those reads fill D1 as a side effect).
+ * cached (unknown or dynamic term — those reads fill the DB as a side effect).
  */
 export function termCacheProfile(meta: TermSyncMeta | null): CacheProfile | null {
   if (meta?.lastSyncedAt == null) return null;
@@ -69,7 +69,7 @@ export const ANALYTICS_TTL_S = 24 * 3600;
 /**
  * Cache profile for the analytics routes. The rollups for historical terms are
  * immutable and current terms recompute once per daily refresh, so a UTC-date
- * version key is correct AND needs zero D1 reads to compute (unlike the term
+ * version key is correct AND needs zero DB reads to compute (unlike the term
  * routes, whose version is a per-term sync timestamp). A manual mid-day
  * recompute won't invalidate until the next day — acceptable for this dashboard.
  */
@@ -117,7 +117,7 @@ export async function withEdgeCache(
   // key VERSION, which only the edge sees — a browser that cached a long
   // `max-age` would keep serving a stale body (e.g. a week for a view-only term)
   // long after a re-sync moved the edge to a fresh key. Browsers revalidate
-  // every time and hit the edge cache (no D1), so correctness costs nothing.
+  // every time and hit the edge cache (no DB read), so correctness costs nothing.
   stored.set(
     "Cache-Control",
     `public, s-maxage=${profile.ttlSeconds}, max-age=0, must-revalidate`

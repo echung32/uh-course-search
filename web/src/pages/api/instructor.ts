@@ -1,7 +1,7 @@
 /**
  * GET /api/instructor?bannerId=<id>
  *
- * Instructor contact-card facts (title / department / email) from D1's
+ * Instructor contact-card facts (title / department / email) from the
  * instructor table. 404 if not ingested.
  */
 import type { APIRoute } from "astro";

@@ -24,7 +24,7 @@ function crnResponse(
   };
 }
 
-/** The uncached search handler — every D1/Banner touch happens in the service. */
+/** The uncached search handler — every DB/Banner touch happens in the service. */
 async function handleSearch(request: Request, term: string, meta: TermSyncMeta | null): Promise<Response> {
   const url = new URL(request.url);
   const subject = (url.searchParams.get("subject") ?? "").trim().toUpperCase();
@@ -101,10 +101,10 @@ export const GET: APIRoute = async ({ request }) => {
     });
   }
 
-  // Backfilled terms are fully in D1 and their responses are pure functions of
+  // Backfilled terms are fully in the DB and their responses are pure functions of
   // the sync state, so they're edge-cached under a key versioned by the sync
   // timestamps. Dynamic/unknown terms get null back and stay uncached — their
-  // reads fill D1 (page cache / crnLazy) and must keep reaching it.
+  // reads fill the DB (page cache / crnLazy) and must keep reaching it.
   const read = await readTermMeta(term);
   if (!read.ok) return read.response;
   const meta = read.meta;

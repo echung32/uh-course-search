@@ -14,7 +14,7 @@
   // per-deployment Preview URLs (no preview/PR deploys — branch builds are off too).
   "workers_dev": false,
   "preview_urls": false,
-  // No D1 bindings: both databases are SQLite files on the home server, which
+  // No database bindings: both databases are SQLite files on the home server, which
   // the Worker reaches through the SQL gateway (DB_GATEWAY_URL + secrets; see
   // src/lib/db/binding.ts and deploy/home/README.md). No "limits" block either:
   // custom Worker limits are Workers Paid only, and the Worker needs only the

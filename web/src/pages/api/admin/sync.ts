@@ -1,7 +1,7 @@
 /**
  * POST /api/admin/sync  (x-admin-secret required)
  *
- * Triggers a Banner → D1 full sync. Query params:
+ * Triggers a Banner → DB full sync. Query params:
  *   - term=<code>   sync exactly this term (used for one-off view-only backfill).
  *   - (omitted)     refresh the term list, then sync every non-view-only term.
  *   - delayMs=<n>   per-subject throttle (default 250; raise for big backfills).

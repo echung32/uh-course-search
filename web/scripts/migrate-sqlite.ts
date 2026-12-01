@@ -4,8 +4,8 @@
  * Usage:
  *   yarn db:migrate-sqlite --db search|analytics [--file <path>] [--dryRun]
  *
- * `--file` defaults to the database's configured file (SEARCH_D1_LOCAL_FILE /
- * ANALYTICS_D1_LOCAL_FILE, else `.data/<db>.sqlite`). `yarn db:init` runs this
+ * `--file` defaults to the database's configured file (SEARCH_DB_FILE /
+ * ANALYTICS_DB_FILE, else `.data/<db>.sqlite`). `yarn db:init` runs this
  * for both default local files.
  */
 import { dbFilePath } from "@/lib/db/client";

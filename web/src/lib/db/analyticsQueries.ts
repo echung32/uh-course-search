@@ -1,11 +1,11 @@
 /**
  * Read queries over the analytics rollup DB (uh-analytics-db). Every function
- * takes a D1Like bound to ANALYTICS_DB (see binding.getAnalyticsDb). The rollup
+ * takes a SqlDb bound to ANALYTICS_DB (see binding.getAnalyticsDb). The rollup
  * tables are small and indexed (idx_cts_course, idx_cts_term, idx_tfs_facet), so
  * these are indexed seeks/scans over dozens-to-thousands of rows — never the 234k
  * raw course_section rows. Schema: web/migrations-analytics/0001_rollups.sql.
  */
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 
 export interface CourseTrendPoint {
   term: string;
@@ -24,7 +24,7 @@ export interface CourseTrendPoint {
  * (term, campus) reunites them into a single course's cross-campus series.
  */
 export async function getCourseTrend(
-  db: D1Like,
+  db: SqlDb,
   subjectCourse: string
 ): Promise<CourseTrendPoint[]> {
   const { results } = await db
@@ -54,7 +54,7 @@ export interface FacetTrendPoint {
 
 /** Per-term series broken down by a facet's values (charts #4, #5). */
 export async function getFacetTrend(
-  db: D1Like,
+  db: SqlDb,
   facet: "campus" | "college" | "schedule_type"
 ): Promise<FacetTrendPoint[]> {
   const { results } = await db
@@ -84,7 +84,7 @@ export interface MeetingHeatCell {
  * pre-aggregated term_meeting_stats rollup (see migrations-analytics/0002).
  */
 export async function getMeetingHeatmap(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   campus?: string
 ): Promise<MeetingHeatCell[]> {
@@ -106,7 +106,7 @@ export async function getMeetingHeatmap(
 }
 
 /** Terms that have meeting-heatmap rollups (for the heatmap term picker). */
-export async function getMeetingTerms(db: D1Like): Promise<string[]> {
+export async function getMeetingTerms(db: SqlDb): Promise<string[]> {
   const { results } = await db
     .prepare(`SELECT DISTINCT term FROM term_meeting_stats ORDER BY term DESC`)
     .all<{ term: string }>();
@@ -124,7 +124,7 @@ export interface CourseOption {
  * campuses — stored under campus-encoded `course_number`s (see getCourseTrend) —
  * is listed once, not once per campus.
  */
-export async function getCourseOptions(db: D1Like): Promise<CourseOption[]> {
+export async function getCourseOptions(db: SqlDb): Promise<CourseOption[]> {
   const { results } = await db
     .prepare(
       `SELECT MAX(subject)   AS subject,
@@ -143,7 +143,7 @@ export async function getCourseOptions(db: D1Like): Promise<CourseOption[]> {
  * first). Powers the campus pickers — the universe so a picker can show all
  * campuses (greying out the ones a given course/term lacks data for).
  */
-export async function getCampuses(db: D1Like): Promise<string[]> {
+export async function getCampuses(db: SqlDb): Promise<string[]> {
   const { results } = await db
     .prepare(
       `SELECT facet_value AS campus
@@ -157,7 +157,7 @@ export async function getCampuses(db: D1Like): Promise<string[]> {
 }
 
 /** Ordered list of terms that have rollups (for the term-range selector). */
-export async function getRollupTerms(db: D1Like): Promise<string[]> {
+export async function getRollupTerms(db: SqlDb): Promise<string[]> {
   const { results } = await db
     .prepare(
       `SELECT DISTINCT term FROM term_facet_stats ORDER BY term DESC`

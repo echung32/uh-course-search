@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { freshSearchDb, type FreshSearchDb } from "./sqlite-fixture";
 import { getCourseCatalog } from "../src/lib/db/queries";
 import { parseCourseDescription } from "../src/lib/sis/parse/text";
-import type { D1Like, D1PreparedStatement } from "../src/lib/db/types";
+import type { SqlDb, SqlStatement } from "../src/lib/db/types";
 import {
   upsertSectionRestrictions,
   upsertSectionExtras,
@@ -319,11 +319,11 @@ test.describe("fragment fetchers", () => {
     const bf = await import("../src/lib/ingest/backfill");
     await twoSyncedTerms();
     // FRAG_TERM's course-facts query throws (after its capture run started).
-    const throwing: D1Like = {
+    const throwing: SqlDb = {
       prepare: (sql) => {
         const stmt = f.db.prepare(sql);
         if (!sql.includes("c.facts_synced_at AS factsAt")) return stmt;
-        const wrapped: D1PreparedStatement = {
+        const wrapped: SqlStatement = {
           bind: (...v: unknown[]) => {
             if (v.includes(FRAG_TERM)) throw new Error("boom: facts");
             return stmt.bind(...v);
@@ -437,7 +437,7 @@ test("captureTerm finishes its sync_run as error when it throws", async () => {
   // The deadline is already past, so no step fetches anything; the closing gap
   // count (the second gap query) is what throws — after every step has run.
   let gapQueries = 0;
-  const failing: D1Like = {
+  const failing: SqlDb = {
     prepare: (sql) => {
       if (sql.includes("sd.restrictions_synced_at IS NULL AS r") && ++gapQueries === 2) {
         throw new Error("boom: closing gap count");

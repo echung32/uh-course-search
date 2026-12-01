@@ -7,7 +7,7 @@
  */
 import { establishSession, getFilterOptions, type FilterKind } from "@/lib/sis/client";
 import type { SisSession } from "@/lib/sis/types";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { catalogFacetKind, deriveCatalogFacet } from "@/lib/db/queries";
 import {
   finishSyncRun,
@@ -73,7 +73,7 @@ export interface DetailsResult {
 
 /** Persists every filter-option list for a term. */
 export async function syncFilterOptions(
-  db: D1Like,
+  db: SqlDb,
   session: SisSession,
   term: string,
   log: (m: string) => void
@@ -101,11 +101,11 @@ export async function syncFilterOptions(
  * one menu per (facet, campus) plus the unscoped all-campuses menu, under the
  * `catalogFacetKind` keys. The read path (queries.getCatalogFacet) prefers these
  * rows over re-deriving from `course` per request, which would scan the term's
- * ~5k course rows each time (a D1 rows-read cost). Pure D1 (no Banner); runs
+ * ~5k course rows each time. DB only (no Banner); runs
  * after the catalog pass so the course rows it derives from are fresh.
  */
 export async function materializeCatalogFacets(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   log: (m: string) => void = () => {}
 ): Promise<number> {
@@ -130,7 +130,7 @@ export async function materializeCatalogFacets(
 }
 
 /** Distinct (campus, subject, course) of the term, restricted to the CRNs' courses when scoped. */
-async function termCourses(db: D1Like, term: string, crns?: string[]): Promise<CourseKey[]> {
+async function termCourses(db: SqlDb, term: string, crns?: string[]): Promise<CourseKey[]> {
   let sql =
     `SELECT DISTINCT IFNULL(campus_description, '') AS campus, subject, course_number AS courseNumber
        FROM course_section WHERE term = ?`;
@@ -147,7 +147,7 @@ async function termCourses(db: D1Like, term: string, crns?: string[]): Promise<C
   return results.map((r) => ({ term, ...r }));
 }
 
-async function termCrns(db: D1Like, term: string, crns?: string[]): Promise<string[]> {
+async function termCrns(db: SqlDb, term: string, crns?: string[]): Promise<string[]> {
   if (crns && crns.length > 0) return crns;
   const { results } = await db
     .prepare("SELECT crn FROM course_section WHERE term = ? ORDER BY crn")
@@ -158,7 +158,7 @@ async function termCrns(db: D1Like, term: string, crns?: string[]): Promise<stri
 
 /** Orchestrates the course-details passes for a term. */
 export async function syncDetails(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   options: DetailsOptions = {}
 ): Promise<DetailsResult> {

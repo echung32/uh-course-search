@@ -2,9 +2,9 @@ import { test, expect } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { localSqliteD1 } from "../src/lib/db/client";
+import { localSqliteDb } from "../src/lib/db/client";
 import { searchSections } from "../src/lib/db/queries";
-import type { D1Like, D1PreparedStatement } from "../src/lib/db/types";
+import type { SqlDb, SqlStatement } from "../src/lib/db/types";
 import type { SearchParams } from "../src/lib/sis/types";
 
 // Guards the query plans of the search read path against index drift. Plans come
@@ -23,11 +23,11 @@ function migratedDb(): DatabaseSync {
 /** Runs searchSections and returns the query plan of each statement it issued. */
 async function plansFor(params: Partial<SearchParams>): Promise<{ count: string; page: string }> {
   const conn = migratedDb();
-  const base = localSqliteD1(conn);
+  const base = localSqliteDb(conn);
   const issued: Array<{ sql: string; binds: unknown[] }> = [];
-  const recording: D1Like = {
+  const recording: SqlDb = {
     batch: (s) => base.batch(s),
-    prepare(sql: string): D1PreparedStatement {
+    prepare(sql: string): SqlStatement {
       const stmt = base.prepare(sql);
       return {
         ...stmt,

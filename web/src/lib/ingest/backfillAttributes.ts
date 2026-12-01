@@ -1,13 +1,13 @@
 /**
  * One-time backfill of the section_attribute table from existing
  * course_section.raw_json. Runs one server-side INSERT…SELECT…json_each per
- * term, so raw_json blobs never ship over the D1 REST API and each statement is
+ * term, so raw_json blobs never leave the database and each statement is
  * bounded to a single term (~9k sections max). Resumable: by default a term that
  * already has section_attribute rows is skipped; --force re-runs it.
  *
- * Reads + writes D1 only — never touches Banner.
+ * Reads + writes the DB only — never touches Banner.
  */
-import type { D1Like } from "@/lib/db/client";
+import type { SqlDb } from "@/lib/db/client";
 
 export interface BackfillAttributesOptions {
   /** Restrict to one term; default = every term in the `term` table. */
@@ -18,7 +18,7 @@ export interface BackfillAttributesOptions {
 }
 
 /** Per-term: extract sectionAttributes from raw_json into section_attribute. */
-async function backfillTerm(db: D1Like, term: string): Promise<number> {
+async function backfillTerm(db: SqlDb, term: string): Promise<number> {
   await db
     .prepare(
       `INSERT OR IGNORE INTO section_attribute (term, crn, code, description)
@@ -38,7 +38,7 @@ async function backfillTerm(db: D1Like, term: string): Promise<number> {
 }
 
 export async function backfillAttributes(
-  db: D1Like,
+  db: SqlDb,
   opts: BackfillAttributesOptions = {}
 ): Promise<{ terms: number; inserted: number }> {
   const log = opts.log ?? (() => {});
