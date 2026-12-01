@@ -11,6 +11,7 @@ import {
   generateUniqueSessionId,
   parseCookies,
 } from "./utils";
+import { checkCodeList, checkSearchResults } from "./schemas";
 
 const SIS_BASE =
   process.env.SIS_BASE_URL ??
@@ -220,8 +221,7 @@ export async function getTerms(
 
   if (!res.ok) await failOnResponse(res, "getTerms failed");
 
-  const json = await res.json() as Array<{ code: string; description: string }>;
-  return json.map((item) => ({ code: item.code, description: item.description }));
+  return checkCodeList(await res.json(), "getTerms");
 }
 
 /**
@@ -253,8 +253,7 @@ export async function getSubjects(
 
   if (!res.ok) await failOnResponse(res, "getSubjects failed");
 
-  const json = await res.json() as Array<{ code: string; description: string }>;
-  return json.map((item) => ({ code: item.code, description: item.description }));
+  return checkCodeList(await res.json(), "getSubjects");
 }
 
 export interface EnrollmentInfo {
@@ -348,8 +347,7 @@ export async function getFilterOptions(
 
   if (!res.ok) await failOnResponse(res, `get_${kind} failed`);
 
-  const json = (await res.json()) as Array<{ code: string; description: string }>;
-  return json.map((item) => ({ code: item.code, description: item.description }));
+  return checkCodeList(await res.json(), `get_${kind}`);
 }
 
 /**
@@ -584,5 +582,5 @@ export async function searchCourses(
 
   if (!res.ok) await failOnResponse(res, "searchCourses failed");
 
-  return res.json() as Promise<SearchResultsResponse>;
+  return checkSearchResults(await res.json());
 }

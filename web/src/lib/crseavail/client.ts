@@ -1,6 +1,15 @@
 // Validated client for UH's public Class Availability JSON API. Plain fetch, no
 // session handshake. Every response is shape-checked before being returned so a
 // changed/blocked API surfaces as a CrseavailError the caller can fall back on.
+import type { z } from "zod";
+import { formatZodIssue } from "@/lib/validation";
+import {
+  caCourseDescRows,
+  caCourseRows,
+  caCrossListRows,
+  caGradingRows,
+  caSubjectRows,
+} from "./schemas";
 import type {
   CaCourseDescRow,
   CaCourseRow,
@@ -50,39 +59,11 @@ export class CrseavailError extends Error {
   }
 }
 
-type Kind = "string" | "number" | "nullable-string" | "nullable-number";
-type Spec = Record<string, Kind>;
-
-function okKind(v: unknown, k: Kind): boolean {
-  switch (k) {
-    case "string":
-      return typeof v === "string";
-    case "number":
-      return typeof v === "number" && Number.isFinite(v);
-    case "nullable-string":
-      return v === undefined || v === null || typeof v === "string";
-    case "nullable-number":
-      return v === undefined || v === null || (typeof v === "number" && Number.isFinite(v));
-  }
-}
-
-function validate<T>(path: string, body: unknown, required: Spec, optional: Spec = {}): T[] {
-  if (!Array.isArray(body)) throw new CrseavailError("shape", `${path}: expected an array`);
-  body.forEach((row, i) => {
-    if (row === null || typeof row !== "object" || Array.isArray(row)) {
-      throw new CrseavailError("shape", `${path}[${i}]: row is not an object`);
-    }
-    const r = row as Record<string, unknown>;
-    for (const [f, k] of Object.entries(required)) {
-      if (!okKind(r[f], k)) throw new CrseavailError("shape", `${path}[${i}]: bad or missing "${f}"`);
-    }
-    for (const [f, k] of Object.entries(optional)) {
-      if (r[f] !== undefined && !okKind(r[f], k)) {
-        throw new CrseavailError("shape", `${path}[${i}]: bad "${f}"`);
-      }
-    }
-  });
-  return body as T[];
+/** Checks a response body against its row schema; a mismatch is CrseavailError("shape"). */
+function parseRows<T>(path: string, schema: z.ZodType<T[]>, body: unknown): T[] {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new CrseavailError("shape", `${path}: ${formatZodIssue(r.error)}`);
+  return r.data;
 }
 
 async function once(url: string): Promise<Response> {
@@ -136,61 +117,21 @@ const unitParams = (u: CaUnit) => ({
 });
 
 export async function caSubjects(): Promise<CaSubjectRow[]> {
-  return validate<CaSubjectRow>("/subjects", await getJson("/subjects"), {
-    stvtermCode: "string",
-    stvtermDesc: "string",
-    ssbsectCampCode: "string",
-    stvsubjCode: "string",
-    stvsubjDesc: "string",
-    countStvtermCode: "number",
-  });
+  return parseRows("/subjects", caSubjectRows, await getJson("/subjects"));
 }
 
 export async function caCrossList(term: string): Promise<CaCrossListRow[]> {
-  return validate<CaCrossListRow>("/crosslist", await getJson("/crosslist", { termCode: term }), {
-    ssbsectCrn: "string",
-    ssbsectCampCode: "string",
-    ssrxlstXlstGroup: "string",
-  });
+  return parseRows("/crosslist", caCrossListRows, await getJson("/crosslist", { termCode: term }));
 }
 
 export async function caCourses(u: CaUnit): Promise<CaCourseRow[]> {
-  const num: Kind = "nullable-number";
-  return validate<CaCourseRow>(
-    "/courses",
-    await getJson("/courses", unitParams(u)),
-    {
-      ssbsectCrn1: "string",
-      crseNumb: "string",
-      subjCode: "string",
-      collCode: "nullable-string",
-      deptCode: "nullable-string",
-      creditHrLow: num,
-    },
-    {
-      creditHrHigh: num,
-      lecHrLow: num,
-      labHrLow: num,
-      othHrLow: num,
-      contHrLow: num,
-      billHrLow: num,
-      repeatLimit: num,
-      maxRptUnits: num,
-    }
-  );
+  return parseRows("/courses", caCourseRows, await getJson("/courses", unitParams(u)));
 }
 
 export async function caCourseDesc(u: CaUnit): Promise<CaCourseDescRow[]> {
-  return validate<CaCourseDescRow>("/course-desc", await getJson("/course-desc", unitParams(u)), {
-    ssbsectCrn1: "string",
-    textNarrative: "nullable-string",
-  });
+  return parseRows("/course-desc", caCourseDescRows, await getJson("/course-desc", unitParams(u)));
 }
 
 export async function caCourseGrading(u: CaUnit): Promise<CaGradingRow[]> {
-  return validate<CaGradingRow>("/course-grading", await getJson("/course-grading", unitParams(u)), {
-    ssbsectCrn1: "string",
-    gmodCode: "string",
-    desc: "string",
-  });
+  return parseRows("/course-grading", caGradingRows, await getJson("/course-grading", unitParams(u)));
 }

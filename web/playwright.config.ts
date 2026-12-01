@@ -48,12 +48,12 @@ export default defineConfig({
     {
       name: "firefox",
       use: { ...devices["Desktop Firefox"] },
-      testIgnore: ["**/ingest.spec.ts", "**/mcp.spec.ts", "**/mcp-units.spec.ts", "**/schedule-units.spec.ts", "**/gateway-units.spec.ts", "**/gateway-down.spec.ts", "**/fragments-units.spec.ts", "**/crseavail-units.spec.ts", "**/course-facts.spec.ts"],
+      testIgnore: ["**/ingest.spec.ts", "**/mcp.spec.ts", "**/mcp-units.spec.ts", "**/schedule-units.spec.ts", "**/gateway-units.spec.ts", "**/gateway-down.spec.ts", "**/fragments-units.spec.ts", "**/crseavail-units.spec.ts", "**/course-facts.spec.ts", "**/sis-schemas-units.spec.ts"],
     },
     {
       name: "webkit",
       use: { ...devices["Desktop Safari"] },
-      testIgnore: ["**/ingest.spec.ts", "**/mcp.spec.ts", "**/mcp-units.spec.ts", "**/schedule-units.spec.ts", "**/gateway-units.spec.ts", "**/gateway-down.spec.ts", "**/fragments-units.spec.ts", "**/crseavail-units.spec.ts", "**/course-facts.spec.ts"],
+      testIgnore: ["**/ingest.spec.ts", "**/mcp.spec.ts", "**/mcp-units.spec.ts", "**/schedule-units.spec.ts", "**/gateway-units.spec.ts", "**/gateway-down.spec.ts", "**/fragments-units.spec.ts", "**/crseavail-units.spec.ts", "**/course-facts.spec.ts", "**/sis-schemas-units.spec.ts"],
     },
   ],
 

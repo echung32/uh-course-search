@@ -16,28 +16,14 @@ export interface McpPageInput {
 }
 
 /**
- * Clamp a search tool's pagination to MCP limits. `pageMaxSize` is clamped to
- * [1, MCP_MAX_PAGE_SIZE] (defaulting when absent/invalid). `pageOffset` beyond
- * MCP_MAX_PAGE_OFFSET throws McpInvalidInput (narrow with filters instead).
+ * Apply defaults and clamp a search tool's (already type-checked) pagination.
+ * `pageMaxSize`: absent or < 1 → MCP_DEFAULT_PAGE_SIZE, > MCP_MAX_PAGE_SIZE →
+ * MCP_MAX_PAGE_SIZE. `pageOffset`: absent → 0; its range (0..MCP_MAX_PAGE_OFFSET)
+ * is enforced by the search_sections schema (mcp/schemas.ts), not here.
  */
-export function clampMcpPage(rawOffset: unknown, rawSize: unknown): McpPageInput {
-  const offset =
-    typeof rawOffset === "number" && Number.isInteger(rawOffset) ? rawOffset : 0;
-  if (offset < 0) {
-    throw new McpInvalidInput("pageOffset must be >= 0");
-  }
-  if (offset > MCP_MAX_PAGE_OFFSET) {
-    throw new McpInvalidInput(
-      `pageOffset exceeds the maximum of ${MCP_MAX_PAGE_OFFSET}. ` +
-        `Narrow your search with filters (subject, courseNumber, campus) ` +
-        `instead of paging deeper.`
-    );
-  }
-  let size =
-    typeof rawSize === "number" && Number.isInteger(rawSize)
-      ? rawSize
-      : MCP_DEFAULT_PAGE_SIZE;
-  if (size < 1) size = MCP_DEFAULT_PAGE_SIZE;
-  if (size > MCP_MAX_PAGE_SIZE) size = MCP_MAX_PAGE_SIZE;
-  return { pageOffset: offset, pageMaxSize: size };
+export function clampMcpPage(offset: number | undefined, size: number | undefined): McpPageInput {
+  let pageMaxSize = size ?? MCP_DEFAULT_PAGE_SIZE;
+  if (pageMaxSize < 1) pageMaxSize = MCP_DEFAULT_PAGE_SIZE;
+  if (pageMaxSize > MCP_MAX_PAGE_SIZE) pageMaxSize = MCP_MAX_PAGE_SIZE;
+  return { pageOffset: offset ?? 0, pageMaxSize };
 }

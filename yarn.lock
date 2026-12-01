@@ -6650,6 +6650,7 @@ __metadata:
     typescript: "npm:^6.0.3"
     vite: "npm:^7.3.2"
     wrangler: "npm:^4.98.0"
+    zod: "npm:^4.3.6"
   languageName: unknown
   linkType: soft
 

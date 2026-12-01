@@ -37,6 +37,9 @@ test.beforeAll(async () => {
           : '[{"ssbsectCrn1":"1","crseNumb":"101","subjCode":"ICS"}]');
       }
       if (mode === "no-crse") return json('[{"ssbsectCrn1":"1","subjCode":"ICS"}]');
+      if (mode === "badtype") {
+        return json('[{"ssbsectCrn1":"1","crseNumb":"101","subjCode":"ICS","creditHrHigh":"3"}]');
+      }
       if (mode === "503") {
         if (flaky++ < 1) return json("{}", 503);
         return json("[]");
@@ -103,6 +106,14 @@ test("omitted nullable fields validate; missing crseNumb is shape", async () => 
   expect(desc).toHaveLength(1);
   const err = await withFail("no-crse", () => caCourses(unit)).catch((e) => e);
   expect(err.reason).toBe("shape");
+});
+
+test("optional field with the wrong type -> shape naming the field and expected type", async () => {
+  const { caCourses } = await import("../src/lib/crseavail/client");
+  const err = await withFail("badtype", () => caCourses(unit)).catch((e) => e);
+  expect(err.reason).toBe("shape");
+  expect(err.message).toContain("creditHrHigh");
+  expect(err.message).toContain("expected number");
 });
 
 test("retries a 503 then succeeds", async () => {
