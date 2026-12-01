@@ -294,6 +294,40 @@ test("expanding a section row shows catalog, lazily-fetched detail, and instruct
   await expect(page.getByText("jane@hawaii.edu")).toHaveCount(0);
 });
 
+test("the detail panel retries a dropped request instead of spinning forever", async ({
+  page,
+}) => {
+  // The first /api/section request dies on the wire (as a stalled or reset
+  // connection would); the panel must retry on its own, not wait forever.
+  let dropped = 0;
+  await page.route("**/api/section?**", (route) => {
+    if (dropped++ === 0) return route.abort("failed");
+    return route.continue();
+  });
+  await runSearch(page, "ICS", "");
+  await page.getByRole("cell", { name: "ICS 111", exact: true }).first().click();
+  await expect(page.getByText("$50.00")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Loading section details…")).toHaveCount(0);
+});
+
+test("the detail panel offers Retry when its requests keep failing", async ({ page }) => {
+  let failing = true;
+  await page.route("**/api/section?**", (route) =>
+    failing ? route.abort("failed") : route.continue()
+  );
+  await runSearch(page, "ICS", "");
+  await page.getByRole("cell", { name: "ICS 111", exact: true }).first().click();
+  const retry = page.getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  // Course-level facts that did load still render alongside the notice.
+  await expect(page.getByText("College of Natural Sciences").last()).toBeVisible();
+
+  failing = false;
+  await retry.click();
+  await expect(page.getByText("$50.00")).toBeVisible({ timeout: 15_000 });
+  await expect(retry).toHaveCount(0);
+});
+
 test("a shared URL pre-fills the form and auto-runs the search", async ({ page }) => {
   // Open a link carrying the executed search in the querystring (as another user
   // would receive it). Campus is left at the default (Manoa), so 6 ICS sections.

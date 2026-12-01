@@ -50,14 +50,40 @@ interface SectionDetail {
 // reliably backfilled — and the extra fields are sparse/low-value. See
 // docs/backfill-history.md. So the panel renders instructors from faculty[] only.
 
-async function getJson<T>(url: string): Promise<T | null> {
+/** Per-attempt ceiling. The server bounds its own live Banner fetches well
+ *  under this, so hitting it means the request stalled in transit. */
+const DETAIL_REQUEST_TIMEOUT_MS = 15_000;
+const DETAIL_REQUEST_ATTEMPTS = 2;
+
+/** `ok: false` = the request failed (network, timeout, 5xx) and is worth a
+ *  retry; `ok: true, data: null` = the server answered "nothing here" (4xx). */
+type Fetched<T> = { ok: true; data: T | null } | { ok: false };
+
+async function fetchJsonOnce<T>(url: string, signal: AbortSignal): Promise<Fetched<T>> {
+  const attempt = new AbortController();
+  const onAbort = () => attempt.abort();
+  signal.addEventListener("abort", onAbort);
+  const timer = setTimeout(() => attempt.abort(), DETAIL_REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    const res = await fetch(url, { signal: attempt.signal });
+    if (res.ok) return { ok: true, data: (await res.json()) as T };
+    return res.status < 500 ? { ok: true, data: null } : { ok: false };
   } catch {
-    return null;
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
   }
+}
+
+/** Fetches JSON, retrying a failed attempt once. Never rejects. */
+async function getJson<T>(url: string, signal: AbortSignal): Promise<Fetched<T>> {
+  let result: Fetched<T> = { ok: false };
+  for (let i = 0; i < DETAIL_REQUEST_ATTEMPTS && !signal.aborted; i++) {
+    result = await fetchJsonOnce<T>(url, signal);
+    if (result.ok) break;
+  }
+  return result;
 }
 
 function Section({
@@ -250,9 +276,12 @@ export function SectionDetails({
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<CourseCatalog | null>(null);
   const [detail, setDetail] = useState<SectionDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Bumped by the Retry button to re-run the fetch effect.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     const campus = section.campusDescription;
     const courseUrl = campus
       ? `/api/course?term=${encodeURIComponent(section.term)}&campus=${encodeURIComponent(
@@ -267,19 +296,21 @@ export function SectionDetails({
 
     setLoading(true);
     Promise.all([
-      courseUrl ? getJson<CourseCatalog>(courseUrl) : Promise.resolve(null),
-      getJson<SectionDetail>(sectionUrl),
+      courseUrl
+        ? getJson<CourseCatalog>(courseUrl, controller.signal)
+        : Promise.resolve<Fetched<CourseCatalog>>({ ok: true, data: null }),
+      getJson<SectionDetail>(sectionUrl, controller.signal),
     ]).then(([cat, det]) => {
-      if (cancelled) return;
-      setCatalog(cat);
-      setDetail(det);
+      if (controller.signal.aborted) return;
+      // On a failed retry keep whatever an earlier attempt already showed.
+      if (cat.ok) setCatalog(cat.data);
+      if (det.ok) setDetail(det.data);
+      setFailed(!cat.ok || !det.ok);
       setLoading(false);
     });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [section.term, section.courseReferenceNumber]);
+    return () => controller.abort();
+  }, [section.term, section.courseReferenceNumber, reloadKey]);
 
   if (loading) {
     return (
@@ -299,6 +330,19 @@ export function SectionDetails({
       detail.syllabus);
 
   return (
+    <>
+    {failed && (
+      <div role="status" className="flex flex-wrap items-center gap-2 pt-4 text-sm text-muted-foreground">
+        Some section details couldn’t be loaded.
+        <button
+          type="button"
+          onClick={() => setReloadKey((k) => k + 1)}
+          className="cursor-pointer text-blue-600 underline underline-offset-2 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+        >
+          Retry
+        </button>
+      </div>
+    )}
     <div className="grid min-w-0 grid-cols-1 gap-6 py-4 wrap-anywhere md:grid-cols-2">
       {/* Course-level text */}
       <div className="space-y-4">
@@ -442,12 +486,13 @@ export function SectionDetails({
           </Section>
         ) : null}
 
-        {!hasSectionData && (
+        {!hasSectionData && !failed && (
           <p className="text-sm text-muted-foreground">
             No additional section details.
           </p>
         )}
       </div>
     </div>
+    </>
   );
 }

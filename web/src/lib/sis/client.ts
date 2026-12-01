@@ -20,6 +20,21 @@ function sisUrl(path: string): string {
   return `${SIS_BASE}${path}`;
 }
 
+/**
+ * Per-request ceiling on a Banner call (headers + body). Banner occasionally
+ * stalls a connection without ever answering; with no signal a bare `fetch`
+ * waits forever, which hung on-view section/course detail requests (and could
+ * wedge an ingestion run). `SIS_FETCH_TIMEOUT_MS` (read at call time) overrides
+ * the default; a caller-supplied signal wins.
+ */
+const DEFAULT_SIS_FETCH_TIMEOUT_MS = 30_000;
+
+function sisFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const configured = Number(process.env.SIS_FETCH_TIMEOUT_MS);
+  const ms = configured > 0 ? configured : DEFAULT_SIS_FETCH_TIMEOUT_MS;
+  return fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(ms) });
+}
+
 function commonHeaders(cookieHeader: string, token: string): HeadersInit {
   return {
     Cookie: cookieHeader,
@@ -50,7 +65,7 @@ export async function establishSession(termCode: string): Promise<SisSession> {
   const uniqueSessionId = generateUniqueSessionId();
 
   // Phase 1: GET termSelection → cookies + Token_A
-  const phase1Res = await fetch(
+  const phase1Res = await sisFetch(
     sisUrl("/ssb/term/termSelection?mode=search"),
     {
       method: "GET",
@@ -94,7 +109,7 @@ export async function establishSession(termCode: string): Promise<SisSession> {
     endDatepicker: "",
   });
 
-  const phase3Res = await fetch(sisUrl("/ssb/term/search?mode=search"), {
+  const phase3Res = await sisFetch(sisUrl("/ssb/term/search?mode=search"), {
     method: "POST",
     redirect: "manual",
     headers: {
@@ -127,7 +142,7 @@ export async function establishSession(termCode: string): Promise<SisSession> {
     : `JSESSIONID=${updatedJsessionId}`;
 
   // Phase 4: GET classSearch to obtain Token_B
-  const phase4Res = await fetch(sisUrl("/ssb/classSearch/classSearch"), {
+  const phase4Res = await sisFetch(sisUrl("/ssb/classSearch/classSearch"), {
     method: "GET",
     redirect: "follow",
     headers: {
@@ -169,7 +184,7 @@ function sessionCookieString(session: SisSession): string {
  * scripts/intercepted_calls.json). Returns the literal string `"true"`.
  */
 export async function resetSearchForm(session: SisSession): Promise<void> {
-  const res = await fetch(sisUrl("/ssb/classSearch/resetDataForm"), {
+  const res = await sisFetch(sisUrl("/ssb/classSearch/resetDataForm"), {
     method: "POST",
     headers: commonHeaders(sessionCookieString(session), session.tokenB),
   });
@@ -195,7 +210,7 @@ export async function getTerms(
     _: String(Date.now()),
   });
 
-  const res = await fetch(
+  const res = await sisFetch(
     sisUrl(`/ssb/classSearch/getTerms?${params.toString()}`),
     {
       method: "GET",
@@ -228,7 +243,7 @@ export async function getSubjects(
     _: String(Date.now()),
   });
 
-  const res = await fetch(
+  const res = await sisFetch(
     sisUrl(`/ssb/classSearch/get_subject?${params.toString()}`),
     {
       method: "GET",
@@ -268,7 +283,7 @@ export async function getEnrollmentInfo(
 ): Promise<EnrollmentInfo> {
   const body = new URLSearchParams({ term, courseReferenceNumber });
 
-  const res = await fetch(sisUrl("/ssb/searchResults/getEnrollmentInfo"), {
+  const res = await sisFetch(sisUrl("/ssb/searchResults/getEnrollmentInfo"), {
     method: "POST",
     headers: {
       ...commonHeaders(sessionCookieString(session), session.tokenB),
@@ -323,7 +338,7 @@ export async function getFilterOptions(
     _: String(Date.now()),
   });
 
-  const res = await fetch(
+  const res = await sisFetch(
     sisUrl(`/ssb/classSearch/get_${kind}?${params.toString()}`),
     {
       method: "GET",
@@ -351,7 +366,7 @@ export async function getCatalogDetails(
 ): Promise<string> {
   const body = new URLSearchParams({ term, courseReferenceNumber });
 
-  const res = await fetch(sisUrl("/ssb/searchResults/getSectionCatalogDetails"), {
+  const res = await sisFetch(sisUrl("/ssb/searchResults/getSectionCatalogDetails"), {
     method: "POST",
     headers: {
       ...commonHeaders(sessionCookieString(session), session.tokenB),
@@ -373,7 +388,7 @@ async function postSectionFragment(
   endpoint: string
 ): Promise<string> {
   const body = new URLSearchParams({ term, courseReferenceNumber });
-  const res = await fetch(sisUrl(`/ssb/searchResults/${endpoint}`), {
+  const res = await sisFetch(sisUrl(`/ssb/searchResults/${endpoint}`), {
     method: "POST",
     headers: {
       ...commonHeaders(sessionCookieString(session), session.tokenB),
@@ -496,7 +511,7 @@ export async function getContactCard(
   termCode: string
 ): Promise<InstructorCard> {
   const params = new URLSearchParams({ bannerId, termCode });
-  const res = await fetch(
+  const res = await sisFetch(
     sisUrl(`/ssb/contactCard/retrieveData?${params.toString()}`),
     { method: "GET", headers: commonHeaders(sessionCookieString(session), session.tokenB) }
   );
@@ -559,7 +574,7 @@ export async function searchCourses(
     query.set("chk_open_only", "true");
   }
 
-  const res = await fetch(
+  const res = await sisFetch(
     sisUrl(`/ssb/searchResults/searchResults?${query.toString()}`),
     {
       method: "GET",

@@ -574,3 +574,190 @@ test.describe("lazy course text", () => {
     expect(row.prereq_synced_at).toBeNull();
   });
 });
+
+// A fetch that never answers on its own — it settles only when its signal
+// aborts, like a stalled Banner connection. Install it AFTER any setup that
+// needs the real mock SIS.
+function hangingFetch(): typeof fetch {
+  return ((_input: unknown, init?: RequestInit) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    })) as typeof fetch;
+}
+
+test.describe("hung Banner", () => {
+  const saved: Record<string, string | undefined> = {};
+  test.beforeAll(() => {
+    for (const k of ["SIS_BASE_URL", "COURSE_TEXT_LAZY", "LAZY_FETCH_DEADLINE_MS", "SIS_FETCH_TIMEOUT_MS"]) {
+      saved[k] = process.env[k];
+    }
+    process.env.SIS_BASE_URL = `${MOCK}/StudentRegistrationSsb`;
+    delete process.env.COURSE_TEXT_LAZY;
+  });
+  test.afterAll(() => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  test("a stalled SIS request times out instead of hanging", async () => {
+    const { establishSession } = await import("../src/lib/sis/client");
+    process.env.SIS_FETCH_TIMEOUT_MS = "100";
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = hangingFetch();
+    try {
+      const started = Date.now();
+      await expect(establishSession(FRAG_TERM)).rejects.toThrow();
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.SIS_FETCH_TIMEOUT_MS;
+    }
+  });
+
+  test("on-view lazy fetches give up at the deadline and cache nothing", async () => {
+    const { syncTerm } = await import("../src/lib/ingest/sync");
+    const { ensureCourseText } = await import("../src/lib/ingest/courseTextLazy");
+    const { ensureSectionDetail } = await import("../src/lib/ingest/sectionLazy");
+    const { __resetLazySlots } = await import("../src/lib/ingest/lazyLimit");
+    __resetLazySlots();
+    await fetch(`${MOCK}/__mock/reset`, { method: "POST" });
+    f = freshSearchDb();
+    expect((await syncTerm(f.db, FRAG_TERM, { subjectDelayMs: 0 })).status).toBe("ok");
+    f.raw
+      .prepare(
+        "INSERT INTO course (term, campus_description, subject, course_number, synced_at) VALUES (?, 'Manoa', 'ICS', '111', 1)"
+      )
+      .run(FRAG_TERM);
+    // Deadline well under the per-request SIS timeout, so only the deadline can
+    // end the wait.
+    process.env.LAZY_FETCH_DEADLINE_MS = "300";
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = hangingFetch();
+    try {
+      const started = Date.now();
+      const [sec, course] = await Promise.all([
+        ensureSectionDetail(f.db, FRAG_TERM, "10001", { restrictions: true, extras: true, crossList: true }),
+        ensureCourseText(f.db, FRAG_TERM, "Manoa", "ICS", "111"),
+      ]);
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect(sec).toBeNull();
+      expect(course).toBeNull();
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.LAZY_FETCH_DEADLINE_MS;
+    }
+    expect(f.raw.prepare("SELECT COUNT(*) AS n FROM section_detail WHERE term = ?").get(FRAG_TERM)).toEqual({ n: 0 });
+  });
+});
+
+test.describe("page cache when Banner fails", () => {
+  const DYN = "202740";
+  const params = {
+    term: DYN,
+    subject: "",
+    pageOffset: 0,
+    pageMaxSize: 25,
+    sortColumn: "subjectDescription",
+    sortDirection: "asc",
+  };
+  const dynamicMeta = { lastSyncedAt: null, isViewOnly: false, usualDateRange: null };
+  const saved: Record<string, string | undefined> = {};
+  test.beforeAll(() => {
+    for (const k of ["SIS_BASE_URL", "DYNAMIC_SYNC", "SEARCH_FETCH_DEADLINE_MS"]) saved[k] = process.env[k];
+    process.env.SIS_BASE_URL = `${MOCK}/StudentRegistrationSsb`;
+    delete process.env.DYNAMIC_SYNC;
+  });
+  test.afterAll(() => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  /** Window 0 of the default all-subjects sort, cached long past its TTL. */
+  async function seedStaleWindow() {
+    const { filterSignature } = await import("../src/lib/db/queries");
+    f.raw
+      .prepare(
+        `INSERT INTO course_section (term, crn, subject, course_number, course_title, raw_json, synced_at)
+         VALUES (?, '20001', 'MATH', '241', 'Calculus I', ?, 1)`
+      )
+      .run(DYN, JSON.stringify({ term: DYN, courseReferenceNumber: "20001", subject: "MATH", courseNumber: "241" }));
+    f.raw
+      .prepare(
+        `INSERT INTO search_chunk (term, filter_sig, sort_column, sort_direction, chunk_index, crns_json, total_count, fetched_at)
+         VALUES (?, ?, 'subjectDescription', 'asc', 0, '["20001"]', 1, 1)`
+      )
+      .run(DYN, filterSignature(params));
+  }
+
+  async function withFetch<T>(fake: typeof fetch, body: () => Promise<T>): Promise<T> {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fake;
+    try {
+      return await body();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+  const refused = (() => Promise.reject(new Error("ECONNREFUSED"))) as typeof fetch;
+
+  test("a stale window is served when its refresh fails", async () => {
+    const { ensureSearchPage } = await import("../src/lib/ingest/pageCache");
+    const { getSearchPageFromChunks } = await import("../src/lib/db/queries");
+    f = freshSearchDb();
+    await seedStaleWindow();
+    expect(await withFetch(refused, () => ensureSearchPage(f.db, params, dynamicMeta))).toBe(true);
+    const page = await getSearchPageFromChunks(f.db, params);
+    expect(page.data.map((s) => s.courseReferenceNumber)).toEqual(["20001"]);
+  });
+
+  test("a stale window is served when its refresh hangs past the deadline", async () => {
+    const { ensureSearchPage } = await import("../src/lib/ingest/pageCache");
+    f = freshSearchDb();
+    await seedStaleWindow();
+    process.env.SEARCH_FETCH_DEADLINE_MS = "300";
+    try {
+      const started = Date.now();
+      expect(await withFetch(hangingFetch(), () => ensureSearchPage(f.db, params, dynamicMeta))).toBe(true);
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      delete process.env.SEARCH_FETCH_DEADLINE_MS;
+    }
+  });
+
+  test("a missing window fails promptly instead of hanging", async () => {
+    const { ensureSearchPage } = await import("../src/lib/ingest/pageCache");
+    f = freshSearchDb();
+    process.env.SEARCH_FETCH_DEADLINE_MS = "300";
+    try {
+      const started = Date.now();
+      await expect(
+        withFetch(hangingFetch(), () => ensureSearchPage(f.db, params, dynamicMeta))
+      ).rejects.toThrow();
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      delete process.env.SEARCH_FETCH_DEADLINE_MS;
+    }
+  });
+
+  test("dynamic CRN lookup and subject menu fail promptly instead of hanging", async () => {
+    const { ensureSectionByCrn } = await import("../src/lib/ingest/crnLazy");
+    const { ensureTermSubjects } = await import("../src/lib/ingest/dynamicSync");
+    f = freshSearchDb();
+    f.raw.prepare("INSERT INTO term (code, description, is_view_only) VALUES (?, 'Summer 2026', 0)").run(DYN);
+    process.env.SEARCH_FETCH_DEADLINE_MS = "300";
+    try {
+      const started = Date.now();
+      await withFetch(hangingFetch(), async () => {
+        await expect(ensureSectionByCrn(f.db, DYN, "20001")).rejects.toThrow();
+        await expect(ensureTermSubjects(f.db, DYN)).rejects.toThrow();
+      });
+      expect(Date.now() - started).toBeLessThan(3_000);
+    } finally {
+      delete process.env.SEARCH_FETCH_DEADLINE_MS;
+    }
+  });
+});
