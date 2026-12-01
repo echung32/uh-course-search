@@ -88,20 +88,23 @@ export const bannerSectionSchema = z.looseObject({
   sectionAttributes: z.array(z.looseObject({ code: nstr, description: nstr })),
 });
 
+// `data` must be an array. A `data: null` page is NOT treated as empty: the
+// delta sync would read it as "every stored section of this subject was
+// dropped" and delete them. Throwing keeps the old path (retry the subject with
+// a fresh handshake, then mark the run partial).
 const envelopeSchema = z.looseObject({
   totalCount: z.number(),
-  data: z.array(z.unknown()).nullable(),
+  data: z.array(z.unknown()),
 });
 
 /**
  * Checks a searchResults body and returns it with `data` holding the ORIGINAL
- * row objects (`[]` when Banner sent `data: null`). Throws BannerShapeError
- * naming the failing row and field.
+ * row objects. Throws BannerShapeError naming the failing row and field.
  */
 export function checkSearchResults(json: unknown): SearchResultsResponse {
   const env = envelopeSchema.safeParse(json);
   if (!env.success) throw new BannerShapeError(`searchResults: ${formatZodIssue(env.error)}`);
-  const rows = env.data.data ?? [];
+  const rows = env.data.data;
   rows.forEach((row, i) => {
     const r = bannerSectionSchema.safeParse(row);
     if (!r.success) {
@@ -114,11 +117,15 @@ export function checkSearchResults(json: unknown): SearchResultsResponse {
   return { ...(json as SearchResultsResponse), data: rows as CourseSection[] };
 }
 
-const codeListSchema = z.array(z.object({ code: z.string(), description: z.string() }));
+// A null description passes through as before (the stored columns are
+// nullable): one odd menu entry must not fail a whole term's subject enumeration.
+const codeListSchema = z.array(z.object({ code: z.string(), description: z.string().nullable() }));
 
 /** Checks a Banner `{code, description}` autocomplete list (terms, subjects, get_* menus). */
 export function checkCodeList(json: unknown, label: string): AutocompleteItem[] {
   const r = codeListSchema.safeParse(json);
   if (!r.success) throw new BannerShapeError(`${label}: ${formatZodIssue(r.error)}`);
-  return r.data;
+  // AutocompleteItem.description is typed string, but Banner's null was always
+  // passed through untouched; keep that rather than invent a value.
+  return r.data as AutocompleteItem[];
 }

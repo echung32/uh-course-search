@@ -116,9 +116,18 @@ export const getPrereqGraphArgs = z.strictObject({
   term: optString("6-digit term code; defaults to current."),
 });
 
-/** Parses raw tool arguments; any mismatch is McpInvalidInput naming the field. */
+/**
+ * Parses raw tool arguments; any mismatch is McpInvalidInput naming the field.
+ * A `null` argument means "absent" (some clients send every property, nulling
+ * the unused ones), so null-valued keys are dropped first — a null REQUIRED
+ * argument is then reported as missing.
+ */
 export function parseToolArgs<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
-  const r = schema.safeParse(raw);
+  const args =
+    raw !== null && typeof raw === "object" && !Array.isArray(raw)
+      ? Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null))
+      : raw;
+  const r = schema.safeParse(args);
   if (!r.success) throw new McpInvalidInput(formatZodIssue(r.error));
   return r.data;
 }

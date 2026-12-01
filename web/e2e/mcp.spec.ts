@@ -91,6 +91,24 @@ test("get_prereq_graph rejects an unknown direction with -32602", async ({ reque
   expect(body.error.code).toBe(-32602);
 });
 
+test("get_prereq_graph clamps an out-of-range depth instead of rejecting it", async ({ request }) => {
+  for (const depth of [0, 99]) {
+    const { body } = await rpc(
+      request,
+      call("get_prereq_graph", { course: "ICS311", campus: "University of Hawaii at Manoa", depth })
+    );
+    expect(body.error).toBeUndefined();
+    expect(body.result).toBeDefined();
+  }
+});
+
+test("search_sections accepts more than 20 attributes (extra ones are dropped)", async ({ request }) => {
+  const attribute = Array.from({ length: 25 }, (_, i) => `A${i}`);
+  const { body } = await rpc(request, call("search_sections", { term: "202710", attribute }));
+  expect(body.error).toBeUndefined();
+  expect(payload(body.result).totalCount).toBe(0);
+});
+
 test("tools/call search_sections with arguments omitted -> -32602", async ({ request }) => {
   const { body } = await rpc(request, {
     jsonrpc: "2.0",

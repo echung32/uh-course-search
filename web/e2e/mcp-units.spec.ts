@@ -116,6 +116,25 @@ test("a non-object arguments value is rejected", () => {
   expect(rejection(listTermsArgs, [])).not.toBeNull();
 });
 
+test("null optional arguments are absent (as before)", () => {
+  const args = parseToolArgs(searchSectionsArgs, {
+    term: "202710",
+    subject: null,
+    openOnly: null,
+    attribute: null,
+    pageMaxSize: null,
+  });
+  expect(args.term).toBe("202710");
+  expect(args.subject).toBeUndefined();
+  expect(args.openOnly).toBeUndefined();
+  expect(args.attribute).toBeUndefined();
+  expect(args.pageMaxSize).toBeUndefined();
+});
+
+test("a null required argument is still rejected", () => {
+  expect(rejection(searchSectionsArgs, { term: null })).toContain("term");
+});
+
 test("optional empty strings are absent", () => {
   const args = parseToolArgs(searchSectionsArgs, { term: " 202710 ", subject: "  " });
   expect(args.term).toBe("202710");

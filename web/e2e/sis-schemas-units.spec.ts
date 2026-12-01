@@ -52,17 +52,28 @@ test("checkSearchResults accepts unknown nested keys", () => {
   expect(() => checkSearchResults(f)).not.toThrow();
 });
 
-test("checkSearchResults treats data:null as an empty page", () => {
-  const res = checkSearchResults({
-    success: true,
-    totalCount: 0,
-    data: null,
-    pageOffset: 0,
-    pageMaxSize: 10,
-    sectionsFetchedCount: 0,
-    pathMode: "search",
-  });
-  expect(res.data).toEqual([]);
+// data:null must NOT become an empty page: syncTerm would read it as "every
+// stored section of the subject was dropped" and delete them (Banner's silent
+// throttling). Throwing keeps today's path: retry with a fresh handshake, then
+// mark the run partial.
+test("checkSearchResults rejects data:null", () => {
+  expect(() =>
+    checkSearchResults({
+      success: true,
+      totalCount: 0,
+      data: null,
+      pageOffset: 0,
+      pageMaxSize: 10,
+      sectionsFetchedCount: 0,
+      pathMode: "search",
+    })
+  ).toThrow(BannerShapeError);
+});
+
+test("checkCodeList keeps a null description (as before) instead of failing the list", () => {
+  expect(checkCodeList([{ code: "XYZ", description: null }], "getSubjects")).toEqual([
+    { code: "XYZ", description: null },
+  ]);
 });
 
 test("checkSearchResults names the bad row", () => {
