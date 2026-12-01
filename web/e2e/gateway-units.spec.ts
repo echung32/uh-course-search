@@ -131,6 +131,31 @@ test.describe("gateway server", () => {
     expect((await query(f, { db: "nope", statements: [], batch: false })).status).toBe(400);
     expect((await query(f, { db: "search", statements: "SELECT 1", batch: false })).status).toBe(400);
   });
+
+  test("malformed-body errors name the offending path", async () => {
+    const cases: Array<[unknown, string]> = [
+      [{ db: "other", statements: [], batch: false }, "db"],
+      [{ db: "search", statements: {}, batch: false }, "statements"],
+      [{ db: "search", statements: [{ sql: 1 }], batch: false }, "statements.0.sql"],
+      [{ db: "search", statements: [{ sql: "SELECT 1", params: "x" }], batch: false }, "statements.0.params"],
+    ];
+    for (const [body, path] of cases) {
+      const r = await query(f, body);
+      expect(r.status).toBe(400);
+      expect(r.json.error).toContain(path);
+    }
+  });
+
+  test("params: null is a 400, not 'no params'", async () => {
+    const r = await query(f, { db: "search", statements: [{ sql: "SELECT 1", params: null }], batch: false });
+    expect(r.status).toBe(400);
+  });
+
+  test("a non-boolean batch runs as non-batch (unchanged leniency)", async () => {
+    const r = await query(f, { db: "search", statements: [{ sql: "SELECT 1 AS x" }], batch: "yes" });
+    expect(r.status).toBe(200);
+    expect(r.json.results[0].results).toEqual([{ x: 1 }]);
+  });
 });
 
 test.describe("gatewayD1 client", () => {

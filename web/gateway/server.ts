@@ -17,6 +17,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { constants as sqlite } from "node:sqlite";
+import { z } from "zod";
+import { formatZodIssue } from "../src/lib/validation";
 import { localSqliteD1, openSqliteFile } from "../src/lib/db/client";
 import type { D1Like, D1Result } from "../src/lib/db/types";
 
@@ -35,6 +37,18 @@ interface Statement {
 }
 
 const MAX_BODY_BYTES = 50 * 1024 * 1024;
+
+/** POST /v1/query body. `params` may be omitted but not null. */
+const queryBody = z.object({
+  db: z.enum(["search", "analytics"]),
+  statements: z.array(
+    z.object({
+      sql: z.string(),
+      params: z.array(z.unknown()).optional(),
+    })
+  ),
+  batch: z.unknown(),
+});
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -76,20 +90,15 @@ function parseRequest(raw: string): { db: GatewayDbName; statements: Statement[]
   } catch {
     throw new HttpError(400, "body is not valid JSON");
   }
-  const b = body as { db?: unknown; statements?: unknown; batch?: unknown };
-  if (b.db !== "search" && b.db !== "analytics") {
-    throw new HttpError(400, "db must be 'search' or 'analytics'");
-  }
-  if (!Array.isArray(b.statements)) throw new HttpError(400, "statements must be an array");
-  const statements = b.statements.map((s: unknown, i: number) => {
-    const st = s as { sql?: unknown; params?: unknown };
-    if (typeof st?.sql !== "string") throw new HttpError(400, `statements[${i}].sql must be a string`);
-    if (st.params !== undefined && !Array.isArray(st.params)) {
-      throw new HttpError(400, `statements[${i}].params must be an array`);
-    }
-    return { sql: st.sql, params: (st.params as unknown[] | undefined) ?? [] };
-  });
-  return { db: b.db, statements, batch: b.batch === true };
+  const r = queryBody.safeParse(body);
+  if (!r.success) throw new HttpError(400, formatZodIssue(r.error));
+  const { db, statements, batch } = r.data;
+  return {
+    db,
+    statements: statements.map((s) => ({ sql: s.sql, params: s.params ?? [] })),
+    // Only a literal `true` batches (any other value runs statements singly).
+    batch: batch === true,
+  };
 }
 
 /** node:sqlite raises ERR_SQLITE_ERROR for SQL-level failures (syntax, constraints, missing tables). */
