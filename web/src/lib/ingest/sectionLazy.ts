@@ -8,7 +8,14 @@
  * Failure semantics: if every requested group fails, nothing is written and the
  * result is null (the caller serves a stored partial row, or 404s). Extras are
  * written only if fees + linked + syllabus all succeed. A live fetch needs a
- * rate-limit slot (`lazyLimit`). Invoked by `/api/section`, not by `search.ts`.
+ * rate-limit slot (`lazyLimit`) and is bounded by `withLazyDeadline`, so a stalled
+ * Banner can't hang the request. Invoked by `/api/section`, not by `search.ts`.
+ *
+ * Concurrent first-views are deliberately NOT deduped through a module-level
+ * promise map: on Workers a request that awaits a promise created by another
+ * (since cancelled) request fails, which surfaced as a 500 on re-opening a panel
+ * whose first fetch had hung. The writes are idempotent upserts, so a rare
+ * duplicate fetch is harmless.
  */
 import {
   establishSession,
@@ -32,6 +39,7 @@ import {
   upsertSectionRestrictions,
 } from "@/lib/db/upsert";
 import { tryTakeLazySlot } from "@/lib/ingest/lazyLimit";
+import { withLazyDeadline } from "@/lib/ingest/deadline";
 import { logSis } from "@/lib/log";
 
 export interface MissingFragments {
@@ -39,9 +47,6 @@ export interface MissingFragments {
   extras: boolean;
   crossList: boolean;
 }
-
-/** Concurrent first-views of the same section share one live fetch. */
-const inFlight = new Map<string, Promise<SectionDetail | null>>();
 
 function lazyEnabled(): boolean {
   return process.env.SECTION_LAZY_FETCH !== "0";
@@ -159,21 +164,16 @@ export async function ensureSectionDetail(
   if (!lazyEnabled()) return null;
   if (!missing.restrictions && !missing.extras && !missing.crossList) return null;
 
-  const key = `${term}:${crn}:${missing.restrictions ? "r" : ""}${missing.extras ? "e" : ""}${missing.crossList ? "x" : ""}`;
-  const existing = inFlight.get(key);
-  if (existing) return existing;
-
-  const promise = (async () => {
-    if (!(await sectionExists(db, term, crn))) return null;
-    if (!tryTakeLazySlot()) return null;
-    try {
-      return await fetchAndStore(db, term, crn, missing);
-    } catch (err) {
-      // Banner outage / session failure: nothing cached; callers serve stored data.
-      console.warn(`Section detail: live fetch failed for ${term}:${crn}: ${(err as Error).message}`);
-      return null;
-    }
-  })().finally(() => inFlight.delete(key));
-  inFlight.set(key, promise);
-  return promise;
+  if (!(await sectionExists(db, term, crn))) return null;
+  if (!tryTakeLazySlot()) return null;
+  try {
+    return await withLazyDeadline(
+      fetchAndStore(db, term, crn, missing),
+      `Section detail ${term}:${crn}`
+    );
+  } catch (err) {
+    // Banner outage / session failure: nothing cached; callers serve stored data.
+    console.warn(`Section detail: live fetch failed for ${term}:${crn}: ${(err as Error).message}`);
+    return null;
+  }
 }

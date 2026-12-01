@@ -13,6 +13,14 @@
  * Banner-facing — invoked from the /api/search route (never the read-path query
  * layer), gated by DYNAMIC_SYNC (e2e sets it to 0 so read-path tests stay off the
  * live SIS). Backfilled terms short-circuit here and use the SQL path instead.
+ *
+ * Failure: a fill is bounded by `searchDeadlineMs`. If it fails or runs out of
+ * time and every window it needed is already cached (merely past its TTL), the
+ * stale windows are served; a window with no cached copy makes the search fail.
+ * Concurrent fills of the same window are NOT shared through a module-level
+ * promise map: the search UI aborts superseded requests, and on Workers a
+ * request awaiting a promise owned by a cancelled request fails or never
+ * settles. Window writes are idempotent upserts, so a duplicate fill is harmless.
  */
 import { establishSession, searchCourses } from "@/lib/sis/client";
 import { upsertSections } from "@/lib/db/upsert";
@@ -26,12 +34,10 @@ import {
 import type { D1Like } from "@/lib/db/types";
 import type { SearchParams, SisSession } from "@/lib/sis/types";
 import { logSis } from "@/lib/log";
+import { searchDeadlineMs, withDeadline } from "@/lib/ingest/deadline";
 
 /** Revalidation window for a non-view-only term's cached page (seats change). */
 const PAGE_TTL_MS = 30 * 60 * 1000;
-
-/** Concurrent first-fetches of the same window share one live request. */
-const inFlight = new Map<string, Promise<void>>();
 
 function dynamicEnabled(): boolean {
   return process.env.DYNAMIC_SYNC !== "0";
@@ -48,7 +54,10 @@ function normalizeSort(params: SearchParams): {
   };
 }
 
-/** Of `indices`, the windows we must (re)fetch — absent, stale, or non-empty. */
+/**
+ * Of `indices`, the windows we must (re)fetch — absent or stale — plus which
+ * windows already have a cached copy (fresh or stale).
+ */
 async function staleOrMissingChunks(
   db: D1Like,
   term: string,
@@ -57,7 +66,7 @@ async function staleOrMissingChunks(
   sortDirection: string,
   indices: number[],
   isViewOnly: boolean
-): Promise<number[]> {
+): Promise<{ needed: number[]; cached: Set<number> }> {
   const ph = indices.map(() => "?").join(",");
   const { results } = await db
     .prepare(
@@ -76,12 +85,13 @@ async function staleOrMissingChunks(
   }
   // If any covering window is known, its total bounds which windows can hold data.
   const total = results[0]?.total_count;
-  return indices.filter((i) => {
+  const needed = indices.filter((i) => {
     if (fresh.has(i)) return false;
     // A window that starts past the known end has nothing to fetch.
     if (total != null && i * CHUNK_SIZE >= total) return false;
     return true;
   });
+  return { needed, cached: new Set(results.map((r) => r.chunk_index)) };
 }
 
 async function writeChunk(
@@ -131,7 +141,7 @@ export async function ensureSearchPage(
 
   const { sortColumn, sortDirection } = normalizeSort(params);
   const sig = filterSignature(params);
-  const needed = await staleOrMissingChunks(
+  const { needed, cached } = await staleOrMissingChunks(
     db,
     params.term,
     sig,
@@ -142,52 +152,67 @@ export async function ensureSearchPage(
   );
   if (needed.length === 0) return true;
 
-  // Fetch the needed windows sequentially on one reused session (polite to Banner
-  // and avoids a handshake per window). Concurrent identical fetches dedupe.
-  let session: SisSession | null = null;
-  for (const ci of needed) {
-    const key = `${params.term}|${sig}|${sortColumn}|${sortDirection}|${ci}`;
-    const existing = inFlight.get(key);
-    if (existing) {
-      await existing;
-      continue;
-    }
-    const promise = (async () => {
-      if (!session) session = await establishSession(params.term);
-      logSis(
-        `page ${params.term}/${params.subject || "*"} ${sortColumn} ${sortDirection}` +
-          ` chunk ${ci} — live Banner`
-      );
-      const res = await searchCourses(session, {
-        term: params.term,
-        subject: params.subject,
-        courseNumber: params.courseNumber,
-        openOnly: params.openOnly,
-        sortColumn,
-        sortDirection,
-        pageOffset: ci * CHUNK_SIZE,
-        pageMaxSize: CHUNK_SIZE,
-      });
-      const now = Date.now();
-      await upsertSections(db, res.data, now);
-      await writeChunk(
-        db,
-        params.term,
-        sig,
-        sortColumn,
-        sortDirection,
-        ci,
-        res.data.map((s) => s.courseReferenceNumber),
-        res.totalCount,
-        now
-      );
-      logSis(
-        `page ${params.term}/${params.subject || "*"} chunk ${ci} →` +
-          ` ${res.data.length} sections (total ${res.totalCount})`
-      );
-    })().finally(() => inFlight.delete(key));
-    inFlight.set(key, promise);
-    await promise;
+  const label = `page ${params.term}/${params.subject || "*"} ${sortColumn} ${sortDirection}`;
+  try {
+    await withDeadline(
+      fillChunks(db, params, sig, sortColumn, sortDirection, needed),
+      searchDeadlineMs(),
+      label
+    );
+  } catch (err) {
+    // Banner down or too slow. A window that was merely stale is still worth
+    // showing; one never fetched has nothing to show, so the search fails.
+    if (!needed.every((ci) => cached.has(ci))) throw err;
+    console.warn(`${label}: refresh failed (${(err as Error).message}) — serving stale windows`);
   }
   return true;
+}
+
+/**
+ * Fetches the `needed` windows sequentially on one reused session (polite to
+ * Banner and avoids a handshake per window), storing each as it lands.
+ */
+async function fillChunks(
+  db: D1Like,
+  params: SearchParams,
+  sig: string,
+  sortColumn: string,
+  sortDirection: "asc" | "desc",
+  needed: number[]
+): Promise<void> {
+  let session: SisSession | null = null;
+  for (const ci of needed) {
+    session ??= await establishSession(params.term);
+    logSis(
+      `page ${params.term}/${params.subject || "*"} ${sortColumn} ${sortDirection}` +
+        ` chunk ${ci} — live Banner`
+    );
+    const res = await searchCourses(session, {
+      term: params.term,
+      subject: params.subject,
+      courseNumber: params.courseNumber,
+      openOnly: params.openOnly,
+      sortColumn,
+      sortDirection,
+      pageOffset: ci * CHUNK_SIZE,
+      pageMaxSize: CHUNK_SIZE,
+    });
+    const now = Date.now();
+    await upsertSections(db, res.data, now);
+    await writeChunk(
+      db,
+      params.term,
+      sig,
+      sortColumn,
+      sortDirection,
+      ci,
+      res.data.map((s) => s.courseReferenceNumber),
+      res.totalCount,
+      now
+    );
+    logSis(
+      `page ${params.term}/${params.subject || "*"} chunk ${ci} →` +
+        ` ${res.data.length} sections (total ${res.totalCount})`
+    );
+  }
 }

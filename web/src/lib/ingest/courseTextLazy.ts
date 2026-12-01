@@ -8,8 +8,9 @@
  * the description is fetched only when `description IS NULL` (written with
  * `updateCourseDescription`). If a requested group fails, nothing is written for
  * it; if everything fails, null is returned so a later view retries. A live
- * fetch needs a rate-limit slot. Only enriches an EXISTING `course` row.
- * Disabled with COURSE_TEXT_LAZY=0.
+ * fetch needs a rate-limit slot and is bounded by `withLazyDeadline`. Only
+ * enriches an EXISTING `course` row. Disabled with COURSE_TEXT_LAZY=0. Not
+ * deduped across requests — see the note in `sectionLazy`.
  */
 import {
   establishSession,
@@ -26,10 +27,8 @@ import type { D1Like } from "@/lib/db/types";
 import { getCourseCatalog, type CourseCatalog } from "@/lib/db/queries";
 import { updateCourseDescription, updateCoursePrereqs } from "@/lib/db/upsert";
 import { tryTakeLazySlot } from "@/lib/ingest/lazyLimit";
+import { withLazyDeadline } from "@/lib/ingest/deadline";
 import { logSis } from "@/lib/log";
-
-/** Concurrent first-views of the same course share one live fetch. */
-const inFlight = new Map<string, Promise<CourseCatalog | null>>();
 
 function lazyEnabled(): boolean {
   return process.env.COURSE_TEXT_LAZY !== "0";
@@ -125,25 +124,15 @@ export async function ensureCourseText(
   // No catalog row (un-synced term) or prereqs already fetched → nothing to do.
   if (!row || row.prereq_synced_at != null) return null;
 
-  const key = `${term}:${campus}:${subject}:${courseNumber}`;
-  const existing = inFlight.get(key);
-  if (existing) return existing;
-
   if (!tryTakeLazySlot()) return null;
-  const promise = fetchAndStore(
-    db,
-    term,
-    campus,
-    subject,
-    courseNumber,
-    row.description == null
-  )
-    .catch((err: Error) => {
-      // Banner outage / session failure: nothing cached; caller keeps its row.
-      console.warn(`Course text: live fetch failed for ${term}/${subject} ${courseNumber}: ${err.message}`);
-      return null;
-    })
-    .finally(() => inFlight.delete(key));
-  inFlight.set(key, promise);
-  return promise;
+  try {
+    return await withLazyDeadline(
+      fetchAndStore(db, term, campus, subject, courseNumber, row.description == null),
+      `Course text ${term}/${subject} ${courseNumber}`
+    );
+  } catch (err) {
+    // Banner outage / session failure: nothing cached; caller keeps its row.
+    console.warn(`Course text: live fetch failed for ${term}/${subject} ${courseNumber}: ${(err as Error).message}`);
+    return null;
+  }
 }

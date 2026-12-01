@@ -16,8 +16,9 @@
  * Banner-facing — invoked from /api/search (the CRN branch), never the read-path
  * query layer. Only fires for a dynamic term (`last_synced_at IS NULL`); a
  * backfilled term already holds every section, so a CRN miss there is a genuine
- * "no such section". Gated by DYNAMIC_SYNC (e2e toggles it). Concurrent first-hits
- * of the same (term, crn) dedupe.
+ * "no such section". Gated by DYNAMIC_SYNC (e2e toggles it). Bounded by
+ * `searchDeadlineMs` (expiry throws, so the route reports an error rather than
+ * "no such section"), and not shared across concurrent requests — see `pageCache`.
  */
 import { establishSession, getClassDetails, searchCourses } from "@/lib/sis/client";
 import { parseClassDetails } from "@/lib/sis/parse/classDetails";
@@ -26,13 +27,11 @@ import { getTermSyncMeta } from "@/lib/db/queries";
 import type { D1Like } from "@/lib/db/types";
 import type { CourseSection } from "@/lib/sis/types";
 import { logSis } from "@/lib/log";
+import { searchDeadlineMs, withDeadline } from "@/lib/ingest/deadline";
 
 /** Page size + page cap for the course-number-scoped scan that locates the CRN. */
 const SCAN_PAGE_SIZE = 100;
 const MAX_SCAN_PAGES = 10;
-
-/** Concurrent first-views of the same (term, crn) share one live fetch. */
-const inFlight = new Map<string, Promise<boolean>>();
 
 function dynamicEnabled(): boolean {
   return process.env.DYNAMIC_SYNC !== "0";
@@ -53,47 +52,44 @@ export async function ensureSectionByCrn(
   const meta = await getTermSyncMeta(db, term);
   if (!meta || meta.lastSyncedAt != null) return false; // unknown or backfilled
 
-  const key = `${term}|${crn}`;
-  const existing = inFlight.get(key);
-  if (existing) return existing;
+  return withDeadline(fetchAndStore(db, term, crn), searchDeadlineMs(), `crn ${term}/${crn}`);
+}
 
-  const promise = (async () => {
-    const session = await establishSession(term);
-    logSis(`crn ${term}/${crn} — live Banner (term not backfilled)`);
+/** Locates `crn` in Banner and stores it; false when Banner has no such section. */
+async function fetchAndStore(db: D1Like, term: string, crn: string): Promise<boolean> {
+  const session = await establishSession(term);
+  logSis(`crn ${term}/${crn} — live Banner (term not backfilled)`);
 
-    const details = parseClassDetails(await getClassDetails(session, term, crn));
-    if (!details) {
-      logSis(`crn ${term}/${crn} → no such section`);
-      return false;
-    }
+  const details = parseClassDetails(await getClassDetails(session, term, crn));
+  if (!details) {
+    logSis(`crn ${term}/${crn} → no such section`);
+    return false;
+  }
 
-    // Scope the scan to the catalog course number when we have it (a handful of
-    // sections); fall back to a whole-term scan otherwise. Either way, stop as
-    // soon as the matching CRN turns up.
-    const courseNumber = details.courseNumber ?? undefined;
-    let found: CourseSection | null = null;
-    for (let page = 0; page < MAX_SCAN_PAGES; page++) {
-      const res = await searchCourses(session, {
-        term,
-        subject: "",
-        courseNumber,
-        pageOffset: page * SCAN_PAGE_SIZE,
-        pageMaxSize: SCAN_PAGE_SIZE,
-      });
-      found = res.data.find((s) => s.courseReferenceNumber === crn) ?? null;
-      if (found) break;
-      if ((page + 1) * SCAN_PAGE_SIZE >= res.totalCount) break;
-    }
+  // Scope the scan to the catalog course number when we have it (a handful of
+  // sections); fall back to a whole-term scan otherwise. Either way, stop as
+  // soon as the matching CRN turns up.
+  const courseNumber = details.courseNumber ?? undefined;
+  let found: CourseSection | null = null;
+  for (let page = 0; page < MAX_SCAN_PAGES; page++) {
+    const res = await searchCourses(session, {
+      term,
+      subject: "",
+      courseNumber,
+      pageOffset: page * SCAN_PAGE_SIZE,
+      pageMaxSize: SCAN_PAGE_SIZE,
+    });
+    found = res.data.find((s) => s.courseReferenceNumber === crn) ?? null;
+    if (found) break;
+    if ((page + 1) * SCAN_PAGE_SIZE >= res.totalCount) break;
+  }
 
-    if (!found) {
-      logSis(`crn ${term}/${crn} → not located in search (course ${courseNumber ?? "*"})`);
-      return false;
-    }
+  if (!found) {
+    logSis(`crn ${term}/${crn} → not located in search (course ${courseNumber ?? "*"})`);
+    return false;
+  }
 
-    await upsertSections(db, [found], Date.now());
-    logSis(`crn ${term}/${crn} → stored (${found.subjectCourse})`);
-    return true;
-  })().finally(() => inFlight.delete(key));
-  inFlight.set(key, promise);
-  return promise;
+  await upsertSections(db, [found], Date.now());
+  logSis(`crn ${term}/${crn} → stored (${found.subjectCourse})`);
+  return true;
 }

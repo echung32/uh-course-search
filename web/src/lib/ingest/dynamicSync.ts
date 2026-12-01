@@ -16,9 +16,7 @@ import { establishSession, getSubjects } from "@/lib/sis/client";
 import { markTermSubjectsSynced, upsertSubjects } from "@/lib/db/upsert";
 import type { D1Like } from "@/lib/db/types";
 import { logSis } from "@/lib/log";
-
-/** Concurrent first-views of a dynamic term's subject menu share one fetch. */
-const inFlightSubjects = new Map<string, Promise<number>>();
+import { searchDeadlineMs, withDeadline } from "@/lib/ingest/deadline";
 
 function dynamicEnabled(): boolean {
   return process.env.DYNAMIC_SYNC !== "0";
@@ -32,7 +30,8 @@ function dynamicEnabled(): boolean {
  * subjects (full sync enumerated them, `last_synced_at` set); `subjects_synced_at`
  * marks that the enumeration ran so a term that returns zero subjects (an
  * Extension variant) isn't re-hit every request. Returns the number of subjects
- * (0 if it didn't run).
+ * (0 if it didn't run). Bounded by `searchDeadlineMs` (expiry throws) and not
+ * shared across concurrent requests — see `pageCache`.
  */
 export async function ensureTermSubjects(
   db: D1Like,
@@ -46,18 +45,15 @@ export async function ensureTermSubjects(
   // Unknown term, already backfilled, or already enumerated → nothing to do.
   if (!row || row.last_synced_at != null || row.subjects_synced_at != null) return 0;
 
-  const existing = inFlightSubjects.get(term);
-  if (existing) return existing;
+  return withDeadline(fetchAndStore(db, term), searchDeadlineMs(), `dynamic subjects ${term}`);
+}
 
-  const promise = (async () => {
-    logSis(`dynamic subjects ${term} — live Banner (term not backfilled)`);
-    const session = await establishSession(term);
-    const subjects = await getSubjects(session, term);
-    await upsertSubjects(db, term, subjects);
-    await markTermSubjectsSynced(db, term, Date.now());
-    logSis(`dynamic subjects ${term} → ${subjects.length} subjects`);
-    return subjects.length;
-  })().finally(() => inFlightSubjects.delete(term));
-  inFlightSubjects.set(term, promise);
-  return promise;
+async function fetchAndStore(db: D1Like, term: string): Promise<number> {
+  logSis(`dynamic subjects ${term} — live Banner (term not backfilled)`);
+  const session = await establishSession(term);
+  const subjects = await getSubjects(session, term);
+  await upsertSubjects(db, term, subjects);
+  await markTermSubjectsSynced(db, term, Date.now());
+  logSis(`dynamic subjects ${term} → ${subjects.length} subjects`);
+  return subjects.length;
 }
