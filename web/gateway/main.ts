@@ -1,7 +1,7 @@
 // Entry point for the home SQL gateway (`yarn gateway`). Config from env:
 //   GATEWAY_SECRET           (required) bearer secret the Worker sends
-//   SEARCH_D1_LOCAL_FILE     path to search.sqlite    (default .data/search.sqlite)
-//   ANALYTICS_D1_LOCAL_FILE  path to analytics.sqlite (default .data/analytics.sqlite)
+//   SEARCH_DB_FILE           path to search.sqlite    (default .data/search.sqlite)
+//   ANALYTICS_DB_FILE        path to analytics.sqlite (default .data/analytics.sqlite)
 //   GATEWAY_PORT             (default 8787)
 //   GATEWAY_HOST             (default 127.0.0.1; 0.0.0.0 inside Docker)
 import { existsSync } from "node:fs";

@@ -11,7 +11,7 @@ import type { Server } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { createGatewayServer } from "../gateway/server";
-import { gatewayD1 } from "../src/lib/db/gatewayClient";
+import { gatewayDb } from "../src/lib/db/gatewayClient";
 import { openSqliteFile } from "../src/lib/db/client";
 
 const SECRET = "s3cret";
@@ -158,7 +158,7 @@ test.describe("gateway server", () => {
   });
 });
 
-test.describe("gatewayD1 client", () => {
+test.describe("gatewayDb client", () => {
   let f: Fixture;
   test.beforeEach(async () => {
     f = await startGateway();
@@ -167,8 +167,8 @@ test.describe("gatewayD1 client", () => {
     await stopGateway(f);
   });
 
-  test("gatewayD1 first/all/run/batch mirror D1", async () => {
-    const db = gatewayD1({ url: f.url, secret: SECRET, db: "search" });
+  test("gatewayDb first/all/run/batch mirror node:sqlite", async () => {
+    const db = gatewayDb({ url: f.url, secret: SECRET, db: "search" });
     await db.prepare("INSERT INTO t VALUES (?, ?, ?)").bind(1, "a", 1764000000000).run();
     expect(await db.prepare("SELECT id, v FROM t WHERE id = ?").bind(1).first()).toEqual({ id: 1, v: "a" });
     expect(await db.prepare("SELECT v FROM t").first("v")).toBe("a");
@@ -191,18 +191,18 @@ test.describe("gatewayD1 client", () => {
     expect(await db.prepare("SELECT COUNT(*) AS n FROM t WHERE id = 3").first("n")).toBe(0);
   });
 
-  test("gatewayD1 surfaces SQL errors as thrown Error", async () => {
-    const db = gatewayD1({ url: f.url, secret: SECRET, db: "search" });
+  test("gatewayDb surfaces SQL errors as thrown Error", async () => {
+    const db = gatewayDb({ url: f.url, secret: SECRET, db: "search" });
     await expect(db.prepare("SELECT * FROM missing_table").all()).rejects.toThrow(/no such table/);
   });
 
-  test("gatewayD1 targets the analytics db", async () => {
-    const db = gatewayD1({ url: f.url, secret: SECRET, db: "analytics" });
+  test("gatewayDb targets the analytics db", async () => {
+    const db = gatewayDb({ url: f.url, secret: SECRET, db: "analytics" });
     expect((await db.prepare("SELECT COUNT(*) AS n FROM a").first("n"))).toBe(0);
   });
 });
 
-test("gatewayD1 sends Access headers when configured", async () => {
+test("gatewayDb sends Access headers when configured", async () => {
   let seen: Record<string, string | string[] | undefined> = {};
   const stub = createServer((req, res) => {
     seen = req.headers;
@@ -212,7 +212,7 @@ test("gatewayD1 sends Access headers when configured", async () => {
   await new Promise<void>((r) => stub.listen(0, "127.0.0.1", () => r()));
   const { port } = stub.address() as AddressInfo;
   try {
-    const db = gatewayD1({
+    const db = gatewayDb({
       url: `http://127.0.0.1:${port}`,
       secret: SECRET,
       db: "search",
@@ -229,13 +229,13 @@ test("gatewayD1 sends Access headers when configured", async () => {
   }
 });
 
-test("gatewayD1 rejects within timeout when the gateway is unreachable", async () => {
+test("gatewayDb rejects within timeout when the gateway is unreachable", async () => {
   // A server that accepts the request and never answers (tunnel up, home hung).
   const stub = createServer(() => {});
   await new Promise<void>((r) => stub.listen(0, "127.0.0.1", () => r()));
   const { port } = stub.address() as AddressInfo;
   try {
-    const db = gatewayD1({ url: `http://127.0.0.1:${port}`, secret: SECRET, db: "search", timeoutMs: 500 });
+    const db = gatewayDb({ url: `http://127.0.0.1:${port}`, secret: SECRET, db: "search", timeoutMs: 500 });
     const started = Date.now();
     await expect(db.prepare("SELECT 1").all()).rejects.toThrow();
     expect(Date.now() - started).toBeLessThan(2000);
@@ -302,7 +302,7 @@ test("db:backup writes a consistent copy and prunes old ones", () => {
 
     execFileSync("yarn", ["db:backup", "--dir", backups, "--keepDays", "14"], {
       encoding: "utf8",
-      env: { ...process.env, SEARCH_D1_LOCAL_FILE: files.search, ANALYTICS_D1_LOCAL_FILE: files.analytics },
+      env: { ...process.env, SEARCH_DB_FILE: files.search, ANALYTICS_DB_FILE: files.analytics },
     });
 
     const today = new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
@@ -383,7 +383,7 @@ test.describe("gateway request budget", () => {
 
   test("upsertSections writes a 50-section page-cache window in one gateway request", async () => {
     const { upsertSections } = await import("../src/lib/db/upsert");
-    const db = gatewayD1({ url: f.url, secret: SECRET, db: "search" });
+    const db = gatewayDb({ url: f.url, secret: SECRET, db: "search" });
     const sections = Array.from({ length: 50 }, (_, i) => realisticSection(i)) as never[];
     const before = f.calls();
     expect(await upsertSections(db, sections, 1764000000000)).toBe(50);
@@ -403,7 +403,7 @@ test.describe("gateway request budget", () => {
 
   test("insertSectionsAndChildren and deleteSectionsAndChildren each take one gateway request", async () => {
     const { insertSectionsAndChildren, deleteSectionsAndChildren } = await import("../src/lib/db/upsert");
-    const db = gatewayD1({ url: f.url, secret: SECRET, db: "search" });
+    const db = gatewayDb({ url: f.url, secret: SECRET, db: "search" });
     const sections = Array.from({ length: 50 }, (_, i) => realisticSection(i)) as never[];
     let before = f.calls();
     expect(await insertSectionsAndChildren(db, sections, 1)).toBe(50);
@@ -419,7 +419,7 @@ test.describe("gateway request budget", () => {
   test("searchSections reads COUNT + page in one gateway request", async () => {
     const { insertSectionsAndChildren } = await import("../src/lib/db/upsert");
     const { searchSections } = await import("../src/lib/db/queries");
-    const db = gatewayD1({ url: f.url, secret: SECRET, db: "search" });
+    const db = gatewayDb({ url: f.url, secret: SECRET, db: "search" });
     await insertSectionsAndChildren(db, Array.from({ length: 50 }, (_, i) => realisticSection(i)) as never[], 1);
     const before = f.calls();
     const page = await searchSections(db, {
@@ -467,7 +467,7 @@ test.describe("gateway request budget", () => {
     for (const id of ids) section.run(String(crn++), id.slice(1), id, `Title ${id}`, campus);
     seed.close();
 
-    const db = gatewayD1({ url: f.url, secret: SECRET, db: "search" });
+    const db = gatewayDb({ url: f.url, secret: SECRET, db: "search" });
     const before = f.calls();
     const g = await getPrereqSubgraph(db, { term: "202740", campus, course: "X100", direction: "both", depth: 3 });
     const calls = f.calls() - before;
@@ -499,7 +499,7 @@ test("db:backup rejects a non-numeric --keepDays without deleting anything", () 
       execFileSync("yarn", ["db:backup", "--dir", backups, "--keepDays", "14d"], {
         encoding: "utf8",
         stdio: "pipe",
-        env: { ...process.env, SEARCH_D1_LOCAL_FILE: files.search, ANALYTICS_D1_LOCAL_FILE: files.analytics },
+        env: { ...process.env, SEARCH_DB_FILE: files.search, ANALYTICS_DB_FILE: files.analytics },
       })
     ).toThrow();
     expect(readdirSync(backups)).toEqual(["search-2000-01-01.sqlite"]);
@@ -518,10 +518,10 @@ test.describe("gateway hardening", () => {
   });
 
   test("deleteSectionsAndChildren also removes the section's section_detail row", async () => {
-    // D1 enforces FKs, so ON DELETE CASCADE dropped section_detail with its
-    // section; the home SQLite runs with FKs off, so the delete must be explicit.
+    // SQLite runs with FKs off, so the schema's ON DELETE CASCADE never fires:
+    // the section_detail delete must be explicit.
     const { insertSectionsAndChildren, deleteSectionsAndChildren } = await import("../src/lib/db/upsert");
-    const db = gatewayD1({ url: f.url, secret: SECRET, db: "search" });
+    const db = gatewayDb({ url: f.url, secret: SECRET, db: "search" });
     await insertSectionsAndChildren(db, [realisticSection(1)] as never[], 1);
     const seed = openSqliteFile(f.files.search);
     seed.prepare("INSERT INTO section_detail (term, crn, synced_at) VALUES ('202740', '50001', 1)").run();
@@ -560,7 +560,7 @@ test("db:backup failing mid-run keeps the existing same-day copy", () => {
       execFileSync("yarn", ["db:backup", "--dir", backups], {
         encoding: "utf8",
         stdio: "pipe",
-        env: { ...process.env, SEARCH_D1_LOCAL_FILE: badSource, ANALYTICS_D1_LOCAL_FILE: badSource },
+        env: { ...process.env, SEARCH_DB_FILE: badSource, ANALYTICS_DB_FILE: badSource },
       })
     ).toThrow();
     const copy = new DatabaseSync(good, { readOnly: true });

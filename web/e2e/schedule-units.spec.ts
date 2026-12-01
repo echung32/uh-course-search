@@ -14,9 +14,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { localSqliteD1, openSqliteFile } from "../src/lib/db/client";
+import { localSqliteDb, openSqliteFile } from "../src/lib/db/client";
 import { pickUsualDateRange, refreshAllUsualDates, refreshTermUsualDates } from "../src/lib/db/usualDates";
-import { getTermSyncMeta } from "../src/lib/db/queries";
 import { termCacheProfile } from "../src/lib/edgeCache";
 
 function mt(overrides: Partial<MeetingTime> = {}): MeetingTime {
@@ -143,16 +142,16 @@ test("refreshTermUsualDates stores the majority range, or clears it", async () =
   const { dir, db } = tempSearchDb();
   try {
     db.prepare("INSERT INTO term (code, description) VALUES ('202710', 'Fall 2026')").run();
-    const d1 = localSqliteD1(db);
+    const sqlDb = localSqliteDb(db);
     const short: [string, string] = ["08/24/2026", "10/16/2026"];
 
     insertMeetings(db, "202710", [[A, B], [A, B], [A, B], [A, B], short]);
-    expect(await refreshTermUsualDates(d1, "202710")).toEqual({ start: A, end: B });
+    expect(await refreshTermUsualDates(sqlDb, "202710")).toEqual({ start: A, end: B });
     expect(db.prepare("SELECT usual_start_date, usual_end_date FROM term").get())
       .toEqual({ usual_start_date: A, usual_end_date: B });
 
     insertMeetings(db, "202710", [[A, B], [A, B], short, short, ["10/19/2026", B]]);
-    expect(await refreshTermUsualDates(d1, "202710")).toBeNull();
+    expect(await refreshTermUsualDates(sqlDb, "202710")).toBeNull();
     expect(db.prepare("SELECT usual_start_date, usual_end_date FROM term").get())
       .toEqual({ usual_start_date: null, usual_end_date: null });
   } finally {
@@ -196,23 +195,6 @@ test("termCacheProfile re-keys when the usual date range changes", () => {
   expect(before?.version).not.toBe(after?.version);
 });
 
-test("getTermSyncMeta still works on a pre-0016 database (D1 rollback path)", async () => {
-  const { dir, db } = tempSearchDb("0016");
-  try {
-    db.prepare(
-      "INSERT INTO term (code, description, is_view_only, last_synced_at) VALUES ('202710', 'Fall 2026', 0, 123)"
-    ).run();
-    expect(await getTermSyncMeta(localSqliteD1(db), "202710")).toEqual({
-      lastSyncedAt: 123,
-      isViewOnly: false,
-      usualDateRange: null,
-    });
-  } finally {
-    db.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test("refreshAllUsualDates skips never-backfilled (dynamic) terms", async () => {
   const { dir, db } = tempSearchDb();
   try {
@@ -222,7 +204,7 @@ test("refreshAllUsualDates skips never-backfilled (dynamic) terms", async () => 
     // A dynamic term's page cache holds one session's page — it must not become "usual".
     insertMeetings(db, "202640", [["05/26/2026", "07/02/2026"], ["05/26/2026", "07/02/2026"]]);
 
-    const result = await refreshAllUsualDates(localSqliteD1(db));
+    const result = await refreshAllUsualDates(localSqliteDb(db));
 
     expect(result).toEqual([{ term: "202710", range: { start: A, end: B } }]);
     expect(db.prepare("SELECT usual_start_date FROM term WHERE code = '202640'").get())

@@ -4,7 +4,7 @@
  * Ingests the additive course-details data for a term: filter-option menus and
  * course-level catalog facts (academic college/department/grading/schedule).
  * Run AFTER /api/admin/sync has populated the term's sections — the catalog pass
- * enumerates the live course set from D1.
+ * enumerates the live course set from the DB.
  *
  * Query params:
  *   - term=<code>     required.

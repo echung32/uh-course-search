@@ -7,7 +7,7 @@
  * TZ=Pacific/Honolulu). Re-running the same day replaces that day's copy.
  * Backups older than `--keepDays` are deleted.
  *
- * Env: SEARCH_D1_LOCAL_FILE, ANALYTICS_D1_LOCAL_FILE (the live files).
+ * Env: SEARCH_DB_FILE, ANALYTICS_DB_FILE (the live files).
  * Usage: yarn db:backup [--dir /data/backups] [--keepDays 14]
  */
 import { readdirSync, renameSync, rmSync } from "node:fs";
@@ -29,15 +29,15 @@ if (!/^\d+$/.test(keepDaysRaw)) {
 }
 const keepDays = Number(keepDaysRaw);
 const sources = {
-  search: process.env.SEARCH_D1_LOCAL_FILE,
-  analytics: process.env.ANALYTICS_D1_LOCAL_FILE,
+  search: process.env.SEARCH_DB_FILE,
+  analytics: process.env.ANALYTICS_DB_FILE,
 };
 
 const localDate = (d: Date) => d.toLocaleDateString("en-CA"); // YYYY-MM-DD
 const today = localDate(new Date());
 
 for (const [name, path] of Object.entries(sources)) {
-  if (!path) throw new Error(`${name === "search" ? "SEARCH" : "ANALYTICS"}_D1_LOCAL_FILE is required`);
+  if (!path) throw new Error(`${name === "search" ? "SEARCH" : "ANALYTICS"}_DB_FILE is required`);
   const target = join(dir, `${name}-${today}.sqlite`);
   // Write to a temp file and rename over the dated copy only on success, so a
   // failed or interrupted re-run (full disk, unreadable source) never destroys

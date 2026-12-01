@@ -1,9 +1,9 @@
 /**
  * Applies pending schema migrations to a SQLite file (Node only).
  *
- * Reads/writes a `d1_migrations` bookkeeping table (the name wrangler used when
- * these databases lived on D1, so files imported from a D1 export already know
- * what they have applied). Each migration and its bookkeeping row commit in one
+ * Reads/writes a `d1_migrations` bookkeeping table. The name is a leftover from
+ * when these databases lived on Cloudflare D1 (wrangler's table name); the
+ * production files already use it, so it stays. Each migration and its bookkeeping row commit in one
  * transaction. Creates the file and its directory when missing.
  */
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";

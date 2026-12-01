@@ -16,7 +16,7 @@ export function checkAdmin(request: Request): Response | null {
 /**
  * The heavy admin ingestion routes (full-catalog sync / details) can run for
  * minutes — far past the Workers CPU limit — so production ingestion runs from
- * the Node CLI (`scripts/ingest.ts`) against the same D1. On the deployed Worker
+ * the Node CLI (`scripts/ingest.ts`) against the same DB. On the deployed Worker
  * these routes are disabled (501); the e2e suite sets INGEST_ON_WORKER=1 to
  * exercise them against the tiny mock catalog (no real CPU pressure).
  */

@@ -42,7 +42,7 @@ export default defineConfig({
   },
 
   projects: [
-    // The ingestion spec mutates shared D1 state, so it runs on chromium only;
+    // The ingestion spec mutates shared DB state, so it runs on chromium only;
     // the read-path specs run on every browser.
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     {
@@ -89,7 +89,7 @@ export default defineConfig({
       //   INGEST_ON_WORKER=1→ enable the admin ingestion routes for the ingest
       //                       spec (tiny mock catalog — no real CPU pressure;
       //                       production leaves this unset, so those routes 501).
-      //   EDGE_CACHE=0      → the ingestion specs mutate D1 mid-run; reads must
+      //   EDGE_CACHE=0      → the ingestion specs mutate the DB mid-run; reads must
       //                       observe fresh data, not a cached response.
       //   CRSEAVAIL=1       → ingestion uses the mock's /crseavail/api routes.
       //   CRSEAVAIL_DELAY_MS=0 → no pause between crseavail units in tests.

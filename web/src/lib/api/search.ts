@@ -23,7 +23,7 @@ import type {
 } from "@/lib/sis/types";
 import type { TermSyncMeta } from "@/lib/db/queries";
 
-/** One section by (term, CRN): D1 first, live Banner fallback for dynamic terms. */
+/** One section by (term, CRN): DB first, live Banner fallback for dynamic terms. */
 export async function runCrnLookup(
   term: string,
   crn: string

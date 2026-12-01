@@ -2,13 +2,12 @@
  * Node-side DB access (the ingestion CLI, the home SQL gateway, backups, e2e;
  * never bundled into the Worker).
  *
- * The query/ingest code targets the narrow `D1Like` interface in `./types` (the
- * name is historical: it is the subset of Cloudflare's D1 client API the app
- * uses). Here it is backed by Node's built-in `node:sqlite` over a plain SQLite
+ * The query/ingest code targets the narrow `SqlDb` interface in `./types`. Here
+ * it is backed by Node's built-in `node:sqlite` over a plain SQLite
  * file. The Worker reaches the same files through the gateway (`./binding`), so
  * `node:sqlite` stays out of the Worker bundle.
  *
- * File locations: `SEARCH_D1_LOCAL_FILE` / `ANALYTICS_D1_LOCAL_FILE`, defaulting
+ * File locations: `SEARCH_DB_FILE` / `ANALYTICS_DB_FILE`, defaulting
  * to `.data/search.sqlite` / `.data/analytics.sqlite` under the working
  * directory (`yarn db:init` creates and migrates them). Production sets both to
  * the files under `/data/db` on the home server.
@@ -16,9 +15,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import type { D1Like, D1PreparedStatement, D1Result } from "./types";
+import type { SqlDb, SqlStatement, SqlResult } from "./types";
 
-export type { D1Like, D1PreparedStatement, D1Result } from "./types";
+export type { SqlDb, SqlStatement, SqlResult } from "./types";
 
 const EMPTY_META: Record<string, unknown> = {};
 
@@ -29,15 +28,21 @@ export const DEFAULT_DB_FILES = {
 } as const;
 
 const FILE_ENV = {
-  search: "SEARCH_D1_LOCAL_FILE",
-  analytics: "ANALYTICS_D1_LOCAL_FILE",
+  search: "SEARCH_DB_FILE",
+  analytics: "ANALYTICS_DB_FILE",
 } as const;
 
 /**
- * The SQLite file for `db`: its env override (`SEARCH_D1_LOCAL_FILE` /
- * `ANALYTICS_D1_LOCAL_FILE`) if set, else the `.data/` default.
+ * The SQLite file for `db`: its env override (`SEARCH_DB_FILE` /
+ * `ANALYTICS_DB_FILE`) if set, else the `.data/` default.
  */
 export function dbFilePath(db: keyof typeof DEFAULT_DB_FILES): string {
+  // Renamed from SEARCH_/ANALYTICS_D1_LOCAL_FILE. Refuse a stale env file rather
+  // than silently falling back to the `.data/` default.
+  const legacy = `${db.toUpperCase()}_D1_LOCAL_FILE`;
+  if (process.env[legacy] && !process.env[FILE_ENV[db]]) {
+    throw new Error(`${legacy} was renamed to ${FILE_ENV[db]}; update your env file.`);
+  }
   return resolve(process.env[FILE_ENV[db]] || DEFAULT_DB_FILES[db]);
 }
 
@@ -57,7 +62,7 @@ function localStatement(
   db: DatabaseSync,
   sql: string,
   params: unknown[]
-): D1PreparedStatement {
+): SqlStatement {
   return {
     bind(...values: unknown[]) {
       return localStatement(db, sql, values);
@@ -69,11 +74,11 @@ function localStatement(
       if (!row) return null;
       return (colName ? (row[colName] as T) : (row as T)) ?? null;
     },
-    async all<T>(): Promise<D1Result<T>> {
+    async all<T>(): Promise<SqlResult<T>> {
       const results = db.prepare(sql).all(...(params as never[])) as T[];
       return { results, success: true, meta: EMPTY_META };
     },
-    async run(): Promise<D1Result> {
+    async run(): Promise<SqlResult> {
       db.prepare(sql).run(...(params as never[]));
       return { results: [], success: true, meta: EMPTY_META };
     },
@@ -83,8 +88,8 @@ function localStatement(
 /**
  * Opens a SQLite file for read/write with the pragmas every backend process
  * (ingestion CLI, home SQL gateway, backups) shares:
- *   - foreign keys OFF to match D1, which does not enforce FK constraints by
- *     default (node:sqlite enables them by default). Child rows are pruned
+ *   - foreign keys OFF (node:sqlite enables them by default). The schema was
+ *     written for a store that did not enforce them, and child rows are pruned
  *     explicitly in the upsert path.
  *   - WAL so the gateway keeps serving reads while ingestion holds a write
  *     transaction on the same file (separate processes / containers).
@@ -98,7 +103,7 @@ export function openSqliteFile(path: string): DatabaseSync {
   return db;
 }
 
-export function localSqliteD1(file?: string | DatabaseSync): D1Like {
+export function localSqliteDb(file?: string | DatabaseSync): SqlDb {
   const db =
     file instanceof DatabaseSync
       ? file
@@ -107,12 +112,12 @@ export function localSqliteD1(file?: string | DatabaseSync): D1Like {
     prepare(query: string) {
       return localStatement(db, query, []);
     },
-    async batch(statements: D1PreparedStatement[]) {
+    async batch(statements: SqlStatement[]) {
       db.exec("BEGIN");
       try {
-        const out: D1Result[] = [];
-        // all() (not run()) so batched SELECTs return their rows, as D1's
-        // native batch does; for writes it executes identically.
+        const out: SqlResult[] = [];
+        // all() (not run()) so batched SELECTs return their rows; for writes it
+        // executes identically.
         for (const stmt of statements) out.push(await stmt.all());
         db.exec("COMMIT");
         return out;
@@ -126,17 +131,17 @@ export function localSqliteD1(file?: string | DatabaseSync): D1Like {
 
 // ── process-wide clients ────────────────────────────────────────────────────
 
-let cached: D1Like | null = null;
-let cachedAnalytics: D1Like | null = null;
+let cached: SqlDb | null = null;
+let cachedAnalytics: SqlDb | null = null;
 
 /** The process-wide search DB client for the Node ingestion CLI. */
-export function getDb(): D1Like {
-  cached ??= localSqliteD1(existingDbFile("search"));
+export function getDb(): SqlDb {
+  cached ??= localSqliteDb(existingDbFile("search"));
   return cached;
 }
 
 /** The process-wide analytics DB client for the Node ingestion CLI. */
-export function getAnalyticsDb(): D1Like {
-  cachedAnalytics ??= localSqliteD1(existingDbFile("analytics"));
+export function getAnalyticsDb(): SqlDb {
+  cachedAnalytics ??= localSqliteDb(existingDbFile("analytics"));
   return cachedAnalytics;
 }

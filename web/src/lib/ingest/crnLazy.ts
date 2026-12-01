@@ -11,7 +11,7 @@
  *   2. run a normal `searchResults` scoped to that course number (no subject — we
  *      only have the subject *description* from the modal, not its code) and pick
  *      the row whose CRN matches, and
- *   3. store it in `course_section` so subsequent lookups serve from D1 forever.
+ *   3. store it in `course_section` so subsequent lookups serve from the DB forever.
  *
  * Banner-facing — invoked from /api/search (the CRN branch), never the read-path
  * query layer. Only fires for a dynamic term (`last_synced_at IS NULL`); a
@@ -24,7 +24,7 @@ import { establishSession, getClassDetails, searchCourses } from "@/lib/sis/clie
 import { parseClassDetails } from "@/lib/sis/parse/classDetails";
 import { upsertSections } from "@/lib/db/upsert";
 import { getTermSyncMeta } from "@/lib/db/queries";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import type { CourseSection } from "@/lib/sis/types";
 import { logSis } from "@/lib/log";
 import { searchDeadlineMs, withDeadline } from "@/lib/ingest/deadline";
@@ -38,13 +38,13 @@ function dynamicEnabled(): boolean {
 }
 
 /**
- * Ensures the section for `(term, crn)` is in D1, fetching it live from Banner on
+ * Ensures the section for `(term, crn)` is in the DB, fetching it live from Banner on
  * a miss for a dynamic term. Returns true when the section is now present (the
- * caller re-reads it from D1), false when the term is backfilled/unknown, the
+ * caller re-reads it from the DB), false when the term is backfilled/unknown, the
  * feature is off, or no such CRN exists in the term.
  */
 export async function ensureSectionByCrn(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crn: string
 ): Promise<boolean> {
@@ -56,7 +56,7 @@ export async function ensureSectionByCrn(
 }
 
 /** Locates `crn` in Banner and stores it; false when Banner has no such section. */
-async function fetchAndStore(db: D1Like, term: string, crn: string): Promise<boolean> {
+async function fetchAndStore(db: SqlDb, term: string, crn: string): Promise<boolean> {
   const session = await establishSession(term);
   logSis(`crn ${term}/${crn} — live Banner (term not backfilled)`);
 

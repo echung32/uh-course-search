@@ -31,7 +31,7 @@ import {
   parseSectionCrns,
   parseSyllabus,
 } from "@/lib/sis/parse/sectionDetail";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { getSectionDetail, type SectionDetail } from "@/lib/db/queries";
 import {
   upsertSectionCrossLists,
@@ -53,7 +53,7 @@ function lazyEnabled(): boolean {
 }
 
 /** True when a section actually exists for (term, crn) — bounds live fetches. */
-async function sectionExists(db: D1Like, term: string, crn: string): Promise<boolean> {
+async function sectionExists(db: SqlDb, term: string, crn: string): Promise<boolean> {
   const row = await db
     .prepare("SELECT 1 AS ok FROM course_section WHERE term = ? AND crn = ?")
     .bind(term, crn)
@@ -62,7 +62,7 @@ async function sectionExists(db: D1Like, term: string, crn: string): Promise<boo
 }
 
 async function fetchAndStore(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crn: string,
   missing: MissingFragments
@@ -156,7 +156,7 @@ async function fetchAndStore(
  * slot is free. Returns `null` otherwise.
  */
 export async function ensureSectionDetail(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crn: string,
   missing: MissingFragments

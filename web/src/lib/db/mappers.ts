@@ -1,5 +1,5 @@
 /**
- * Conversions between Banner's `CourseSection` shape and D1 rows.
+ * Conversions between Banner's `CourseSection` shape and DB rows.
  *
  * The read path reconstructs a `CourseSection` straight from the stored
  * `raw_json` blob (byte-faithful, incl. nested faculty/meetings/attributes).

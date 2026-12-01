@@ -7,7 +7,7 @@
  * `lib/ingest/*` functions the admin routes used to call inline.
  *
  * Env (load `.env` first, e.g. `set -a; . ./.env; set +a`):
- *   SEARCH_D1_LOCAL_FILE / ANALYTICS_D1_LOCAL_FILE
+ *   SEARCH_DB_FILE / ANALYTICS_DB_FILE
  *                    the database files (default .data/search.sqlite and
  *                    .data/analytics.sqlite; create them with `yarn db:init`)
  *   SIS_BASE_URL     Banner host (defaults to the live UH host)

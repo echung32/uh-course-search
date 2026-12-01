@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// These tests drive the real Astro SSR app against a seeded local D1 (see
+// These tests drive the real Astro SSR app against a seeded local DB (see
 // e2e/global-setup.ts) — searches are served from the database, not the live
 // SIS. The Banner-facing ingestion path (incl. the resetDataForm regression
 // guard) is covered separately in ingest.spec.ts.
@@ -269,7 +269,7 @@ test("expanding a section row shows catalog, lazily-fetched detail, and instruct
   // expand the details panel.
   await page.getByRole("cell", { name: "ICS 111", exact: true }).first().click();
 
-  // Catalog facts come from the seeded `course` row (read path, D1).
+  // Catalog facts come from the seeded `course` row (read path, DB).
   await expect(
     page.getByText("College of Natural Sciences").last()
   ).toBeVisible();
@@ -354,7 +354,7 @@ test("running a search reflects the filters in the URL", async ({ page }) => {
 
 test("CRN search returns the single matching section", async ({ page }) => {
   // CRN search is exclusive: entering a CRN looks up one section in the default
-  // term (202710, backfilled → served straight from D1) and ignores every other
+  // term (202710, backfilled → served straight from the DB) and ignores every other
   // filter. CRN 10001 is ICS 111 §001.
   await page.getByLabel("CRN", { exact: true }).fill("10001");
   const searchButton = page.getByRole("button", { name: "Search", exact: true });

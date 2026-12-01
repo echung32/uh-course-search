@@ -25,7 +25,7 @@ import {
   parseSyllabus,
 } from "@/lib/sis/parse/sectionDetail";
 import type { SisSession } from "@/lib/sis/types";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import {
   updateCoursePrereqs,
   upsertSectionCrossLists,
@@ -125,7 +125,7 @@ async function eachCrn(
 
 /** Restrictions only (1 call/CRN). */
 export function fetchRestrictions(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crns: string[],
   opts: FetchOpts = {}
@@ -144,7 +144,7 @@ export function fetchRestrictions(
 
 /** Fees + linked sections + syllabus (3 calls/CRN); written only if all succeed. */
 export function fetchExtras(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crns: string[],
   opts: FetchOpts = {}
@@ -174,7 +174,7 @@ export function fetchExtras(
 
 /** Banner cross-list fragment per CRN, written in batches. */
 export async function bannerCrossList(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crns: string[],
   opts: FetchOpts = {}
@@ -198,7 +198,7 @@ export async function bannerCrossList(
 
 /** Prerequisites + corequisites on each course's MIN(crn); written only if both succeed. */
 export async function fetchCoursePrereqs(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   courses: CourseKey[],
   opts: FetchOpts = {}

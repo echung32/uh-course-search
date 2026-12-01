@@ -5,7 +5,7 @@
  */
 import { establishSession, getTerms } from "@/lib/sis/client";
 import type { AutocompleteItem } from "@/lib/sis/types";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { upsertTerms } from "@/lib/db/upsert";
 
 // A known-recent term used only to bootstrap the handshake; the term list it
@@ -13,7 +13,7 @@ import { upsertTerms } from "@/lib/db/upsert";
 const BOOTSTRAP_TERM = "202510";
 
 export async function refreshTerms(
-  db: D1Like,
+  db: SqlDb,
   bootstrapTerm: string = BOOTSTRAP_TERM
 ): Promise<AutocompleteItem[]> {
   const session = await establishSession(bootstrapTerm);

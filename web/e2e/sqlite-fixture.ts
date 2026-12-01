@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { localSqliteD1, type D1Like } from "../src/lib/db/client";
+import { localSqliteDb, type SqlDb } from "../src/lib/db/client";
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta.url));
 
 export interface FreshSearchDb {
   path: string;
-  db: D1Like;
+  db: SqlDb;
   raw: DatabaseSync;
   /** Applies the migrations remaining after `upTo`. */
   applyRest(): void;
@@ -33,7 +33,7 @@ export function freshSearchDb(opts: { upTo?: string } = {}): FreshSearchDb {
   applyThrough(stop + 1);
   return {
     path,
-    db: localSqliteD1(raw),
+    db: localSqliteDb(raw),
     raw,
     applyRest: () => applyThrough(files.length),
     cleanup: () => {

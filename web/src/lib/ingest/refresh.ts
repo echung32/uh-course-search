@@ -15,7 +15,7 @@
  *     description changed ∪ the N stalest (REFRESH_ROLLING_PREREQ_COURSES).
  * Run daily by `yarn ingest daily`; also the refresh-run admin route.
  */
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { refreshTerms } from "@/lib/ingest/terms";
 import { syncTerm } from "@/lib/ingest/sync";
 import { materializeCatalogFacets } from "@/lib/ingest/details";
@@ -38,7 +38,7 @@ import {
 import { getStalePrereqCourses, getStaleSectionCrns } from "@/lib/db/queries";
 import type { SectionDiff } from "@/lib/ingest/diff";
 
-const CRN_BATCH = 90; // keep IN(...) lists under the remote-D1 ~100 param cap
+const CRN_BATCH = 90; // keep IN(...) lists under the 100 bound-param cap
 
 // Per-run rolling caps (spec §6.2 / §5). Env-tunable; an unset or non-positive-
 // integer value falls back to the default. REFRESH_ROLLING_DETAIL_CRNS (the old
@@ -113,7 +113,7 @@ const dedupe = (a: string[]): string[] => [...new Set(a)];
 const ck = (k: { campus: string; subject: string; courseNumber: string }) =>
   `${k.campus}|${k.subject}|${k.courseNumber}`;
 
-async function mutableTermCodes(db: D1Like, only?: string[]): Promise<string[]> {
+async function mutableTermCodes(db: SqlDb, only?: string[]): Promise<string[]> {
   let sql = "SELECT code FROM term WHERE is_view_only = 0";
   const binds: unknown[] = [];
   if (only && only.length > 0) {
@@ -131,7 +131,7 @@ async function mutableTermCodes(db: D1Like, only?: string[]): Promise<string[]> 
  * a rowless course would cost two Banner calls for nothing).
  */
 async function coursesOfCrns(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crns: string[],
   missingPrereqs = false
@@ -183,7 +183,7 @@ export interface DetailRefreshResult {
  * term's failure doesn't stop the remaining terms (as syncDetails did before).
  */
 export async function refreshTermDetails(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   diff: SectionDiff,
   options: DetailRefreshOptions = {}
@@ -305,7 +305,7 @@ export async function refreshTermDetails(
 
 /** Refreshes one term: Tier A sync, then the per-fragment details refresh. */
 export async function refreshTerm(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   options: RefreshOptions = {}
 ): Promise<TermRefreshSummary> {
@@ -354,7 +354,7 @@ export async function refreshTerm(
 
 /** Refreshes every mutable term (or the given subset). */
 export async function refreshMutableTerms(
-  db: D1Like,
+  db: SqlDb,
   options: RefreshOptions = {}
 ): Promise<RefreshResult> {
   const log = options.log ?? (() => {});

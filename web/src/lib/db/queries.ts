@@ -1,5 +1,5 @@
 /**
- * Read-path queries. These serve user-facing searches entirely from D1 — the
+ * Read-path queries. These serve user-facing searches entirely from the DB — the
  * Banner API is never touched here.
  */
 import type {
@@ -12,7 +12,7 @@ import type {
   SearchResultsResponse,
   TermListItem,
 } from "@/lib/sis/types";
-import type { D1Like } from "./types";
+import type { SqlDb } from "./types";
 import type { CourseKey } from "./upsert";
 import { decodeBannerText } from "@/lib/bannerText";
 import { campusDescriptionForCode } from "@/lib/campuses";
@@ -89,32 +89,20 @@ export interface TermSyncMeta {
  * anchor (last full sync).
  */
 export async function getTermSyncMeta(
-  db: D1Like,
+  db: SqlDb,
   term: string
 ): Promise<TermSyncMeta | null> {
-  let row: {
-    last_synced_at: number | null;
-    is_view_only: number;
-    usual_start_date?: string | null;
-    usual_end_date?: string | null;
-  } | null;
-  try {
-    row = await db
-      .prepare(
-        "SELECT last_synced_at, is_view_only, usual_start_date, usual_end_date FROM term WHERE code = ?"
-      )
-      .bind(term)
-      .first();
-  } catch (err) {
-    // A store without migration 0016 (the frozen native-D1 rollback target):
-    // serve without a usual range — every meeting shows its dates — rather than
-    // failing every search/filters/coverage request on the missing column.
-    if (!/no such column/i.test(String(err))) throw err;
-    row = await db
-      .prepare("SELECT last_synced_at, is_view_only FROM term WHERE code = ?")
-      .bind(term)
-      .first();
-  }
+  const row = await db
+    .prepare(
+      "SELECT last_synced_at, is_view_only, usual_start_date, usual_end_date FROM term WHERE code = ?"
+    )
+    .bind(term)
+    .first<{
+      last_synced_at: number | null;
+      is_view_only: number;
+      usual_start_date: string | null;
+      usual_end_date: string | null;
+    }>();
   if (!row) return null;
   return {
     lastSyncedAt: row.last_synced_at,
@@ -126,8 +114,8 @@ export async function getTermSyncMeta(
   };
 }
 
-/** Serves the term dropdown from D1, preserving Banner's verbatim descriptions. */
-export async function getTerms(db: D1Like): Promise<TermListItem[]> {
+/** Serves the term dropdown from the DB, preserving Banner's verbatim descriptions. */
+export async function getTerms(db: SqlDb): Promise<TermListItem[]> {
   const { results } = await db
     .prepare(
       "SELECT code, description, last_synced_at FROM term ORDER BY display_order DESC, code DESC"
@@ -170,14 +158,14 @@ export type FilterKind = (typeof FILTER_KINDS)[number];
  * ensureTermSubjects) both upsert the table, so a term with sections has its
  * subjects here. (This used to UNION in the distinct subjects of
  * `course_section`, but that scanned every section row of the term on each menu
- * load — a D1 rows-read cost — to cover only the crnLazy edge case, where a lone
+ * load to cover only the crnLazy edge case, where a lone
  * CRN-fetched section could predate enumeration; the menu self-heals on first
  * open via ensureTermSubjects, so the union wasn't worth the scan.)
  * `code` is the subject code the search filters on; `description` is Banner's
  * subject name.
  */
 export async function getSubjectFacet(
-  db: D1Like,
+  db: SqlDb,
   term: string
 ): Promise<AutocompleteItem[]> {
   const { results } = await db
@@ -194,7 +182,7 @@ export async function getSubjectFacet(
  * IDAP), which is intentionally NOT used here.
  */
 export async function getAttributeFacet(
-  db: D1Like,
+  db: SqlDb,
   term: string
 ): Promise<AutocompleteItem[]> {
   const { results } = await db
@@ -210,7 +198,7 @@ export async function getAttributeFacet(
 
 /** Serves a server-driven filter dropdown for a term, in Banner's order. */
 export async function getFilterOptions(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   kind: FilterKind
 ): Promise<AutocompleteItem[]> {
@@ -247,7 +235,7 @@ export function catalogFacetKind(
  * it to produce the materialized rows.
  */
 export async function deriveCatalogFacet(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   facet: "college" | "department",
   campusDescription?: string
@@ -278,7 +266,7 @@ export async function deriveCatalogFacet(
  * pass hasn't run since materialization shipped. Returns `[{ code, description }]`.
  */
 export async function getCatalogFacet(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   facet: "college" | "department",
   campusDescription?: string
@@ -320,7 +308,7 @@ export interface CourseCatalog {
  * different catalog entry (different college/department/prereqs).
  */
 export async function getCourseCatalog(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   campusDescription: string,
   subject: string,
@@ -404,7 +392,7 @@ type SectionDetailRow = {
 };
 
 /** One query: the detail columns plus the three per-fragment freshness stamps. */
-async function readSectionDetailRow(db: D1Like, term: string, crn: string) {
+async function readSectionDetailRow(db: SqlDb, term: string, crn: string) {
   return db
     .prepare(
       `SELECT restrictions_json, fees_json, cross_list_crns, linked_crns, syllabus_text,
@@ -431,7 +419,7 @@ function toSectionDetail(term: string, crn: string, row: SectionDetailRow): Sect
 
 /** Section-level detail (restrictions/fees/cross-list/…); null if not ingested. */
 export async function getSectionDetail(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crn: string
 ): Promise<SectionDetail | null> {
@@ -441,7 +429,7 @@ export async function getSectionDetail(
 
 /** Section detail plus per-fragment-group freshness (null when no row exists). */
 export async function getSectionDetailState(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crn: string
 ): Promise<{
@@ -465,10 +453,10 @@ export async function getSectionDetailState(
  * cursor (spec §6.2). Never-fetched CRNs (no section_detail row, or a NULL
  * stamp) sort first via COALESCE(...,0); then the oldest stamp. `exclude` (e.g.
  * this run's B1 set) is filtered in JS rather than bound, so a large list can't
- * exceed the remote-D1 bound-parameter cap: over-fetch by its length, drop, cap.
+ * exceed the 100-bound-parameter cap: over-fetch by its length, drop, cap.
  */
 export async function getStaleSectionCrns(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   column: "restrictions_synced_at" | "extras_synced_at",
   limit: number,
@@ -499,7 +487,7 @@ export async function getStaleSectionCrns(
  * and would sit at the head of the cursor forever.
  */
 export async function getStalePrereqCourses(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   limit: number
 ): Promise<CourseKey[]> {
@@ -540,7 +528,7 @@ export function gapCount(g: TermGaps): number {
 }
 
 /** The gap lists for one term — two set-based queries in one batch. */
-export async function getTermGaps(db: D1Like, term: string): Promise<TermGaps> {
+export async function getTermGaps(db: SqlDb, term: string): Promise<TermGaps> {
   const [sections, courses] = await db.batch([
     db
       .prepare(
@@ -629,7 +617,7 @@ function stragglerSkip(notes: string | null, gaps: number, startedAt: number | n
  * term in SQL (three statements, one batch) — no per-term round trips.
  */
 export async function listTermsWithGaps(
-  db: D1Like,
+  db: SqlDb,
   now: number = Date.now()
 ): Promise<Array<{ code: string; isViewOnly: boolean; gaps: number }>> {
   const [sectionGaps, courseGaps, terms] = await db.batch([
@@ -688,7 +676,7 @@ export interface Instructor {
 
 /** Instructor contact-card facts; null if not ingested. */
 export async function getInstructor(
-  db: D1Like,
+  db: SqlDb,
   bannerId: string
 ): Promise<Instructor | null> {
   const row = await db
@@ -716,7 +704,7 @@ export async function getInstructor(
   };
 }
 
-/** Reproduces Banner's searchResults filter/sort/paginate semantics over D1. */
+/** Reproduces Banner's searchResults filter/sort/paginate semantics in SQL. */
 /**
  * The shared FROM + WHERE + binds for a section search. Extracted so the backfill
  * freshness view (getBackfillCoverageDetail) reproduces the *exact* filter/sort as
@@ -726,8 +714,7 @@ export async function getInstructor(
  * `(? IS NULL OR col = ?)`. The OR form defeats the query planner (it can't push
  * the equality into an index range), which forced a full-term scan on every
  * search; static clauses let the sort/subject indexes (migration 0007) serve the
- * common shapes streamed. D1 bills rows *scanned*, so this is a cost fix, not
- * just a speed fix.
+ * common shapes streamed.
  *
  * College/Department live on the `course` table, so those filters LEFT JOIN it on
  * (term, campus, subject, course_number) — a 1:0..1 join (course PK is exactly
@@ -796,13 +783,13 @@ function buildSectionFilter(params: SearchParams): {
 }
 
 /**
- * One section by `(term, crn)` — the CRN search's D1 read. A CRN is unique within
+ * One section by `(term, crn)` — the CRN search's DB read. A CRN is unique within
  * a term (it's half the `course_section` primary key), so this returns at most one
  * row, reconstructed byte-faithfully from `raw_json`. Null when not stored (the
  * route may then try a live fetch for a dynamic term — see ingest/crnLazy).
  */
 export async function getSectionByCrn(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crn: string
 ): Promise<CourseSection | null> {
@@ -814,7 +801,7 @@ export async function getSectionByCrn(
 }
 
 export async function searchSections(
-  db: D1Like,
+  db: SqlDb,
   params: SearchParams
 ): Promise<SearchResultsResponse> {
   const { from, where, binds: filterBinds } = buildSectionFilter(params);
@@ -895,7 +882,7 @@ function chunkArr<T>(items: T[], size: number): T[][] {
  * an uncached page simply comes back empty.
  */
 export async function getSearchPageFromChunks(
-  db: D1Like,
+  db: SqlDb,
   params: SearchParams
 ): Promise<SearchResultsResponse> {
   const sortColumn = params.sortColumn ?? "subjectDescription";
@@ -982,7 +969,7 @@ export async function getSearchPageFromChunks(
  * this is a single aggregate over the term's `search_chunk` rows.
  */
 export async function getCoverageSummary(
-  db: D1Like,
+  db: SqlDb,
   params: SearchParams,
   totalCount: number
 ): Promise<SearchCoverage> {
@@ -1013,7 +1000,7 @@ export async function getCoverageSummary(
  * (0 — empty grid — when nothing is cached yet).
  */
 export async function getCoverageDetail(
-  db: D1Like,
+  db: SqlDb,
   params: SearchParams
 ): Promise<CoverageDetail> {
   const { sortColumn, sortDirection } = normalizeChunkSort(params);
@@ -1074,7 +1061,7 @@ export function getBackfillCoverageSummary(
  * dialog open. CHUNK_SIZE is a trusted constant, safe to interpolate.
  */
 export async function getBackfillCoverageDetail(
-  db: D1Like,
+  db: SqlDb,
   params: SearchParams,
   meta: TermSyncMeta
 ): Promise<CoverageDetail> {

@@ -5,7 +5,7 @@ import { E2E_DB } from "./db-files";
 
 // Exercises the Banner-facing ingestion path end-to-end: the admin sync route
 // drives the mock SIS server (handshake → subjects → paginated searchResults)
-// and writes to the same local D1 the read path serves from. Uses term 202730,
+// and writes to the same local DB the read path serves from. Uses term 202730,
 // disjoint from the seeded read-path term (202710), so it can run in parallel.
 //
 // This is also the reset-quirk regression guard: the sync reuses ONE session
@@ -36,7 +36,7 @@ async function gatewayCount(): Promise<number> {
 
 test.describe.configure({ mode: "serial" });
 
-test("admin sync ingests the mock catalog into D1", async ({ request }) => {
+test("admin sync ingests the mock catalog into the DB", async ({ request }) => {
   const res = await request.post(`/api/admin/sync?term=${TERM}`, {
     headers: { "x-admin-secret": ADMIN_SECRET, "content-type": "application/json" },
   });
@@ -180,9 +180,9 @@ test("details sync persists filter options and course catalog", async ({ request
   expect(missing.status()).toBe(404);
 });
 
-test("CRN search on a dynamic term fetches the section live, then from D1", async ({ request }) => {
+test("CRN search on a dynamic term fetches the section live, then from the DB", async ({ request }) => {
   // 202740 is dynamic and still empty at this point (the page-cache test below is
-  // what first populates it). A CRN search must therefore miss D1, fetch the
+  // what first populates it). A CRN search must therefore miss the DB, fetch the
   // single section live from Banner via the class-details → course-number-scoped
   // searchResults fallback, store it, and return exactly that one section.
   const DYN = "202740";
@@ -212,7 +212,7 @@ test("an uncached backfilled-term search costs two gateway round-trips", async (
   expect(calls).toBe(2);
 });
 
-test("page cache serves a dynamic term from Banner, then from D1", async ({ request }) => {
+test("page cache serves a dynamic term from Banner, then from the DB", async ({ request }) => {
   // 202740 is seeded dynamic (last_synced_at NULL) with no sections. An
   // "All Subjects" search must fetch the whole-term page live from Banner (the
   // mock returns every subject for an empty txt_subject), store it, and assemble
@@ -231,7 +231,7 @@ test("page cache serves a dynamic term from Banner, then from D1", async ({ requ
   expect(await searchCount(request, { term: DYN, subject: "ICS", pageMaxSize: "50" })).toBe(6);
 
   // Revisiting the all-subjects page is served from the cache and is consistent;
-  // the sections are now durably in D1 and individually searchable.
+  // the sections are now durably in the DB and individually searchable.
   expect(await searchCount(request, { term: DYN, pageMaxSize: "50" })).toBe(9);
   expect(await searchCount(request, { term: DYN, subject: "MATH", pageMaxSize: "50" })).toBe(3);
 
@@ -332,13 +332,13 @@ test("scheduled refresh: diff-driven detail re-fetch (Tier B1)", async ({ reques
   const newSect = await request.get("/api/section", { params: { term: TERM, crn: "10007" } });
   expect(newSect.ok()).toBeTruthy();
 
-  // Dropped CRN 10006 is gone from D1.
+  // Dropped CRN 10006 is gone from the DB.
   const droppedSect = await request.get("/api/section", { params: { term: TERM, crn: "10006" } });
   expect(droppedSect.status()).toBe(404);
 });
 
 test("scheduled refresh: rolling Tier B2 refreshes stale details every run", async ({ request }) => {
-  // The mock is still at phase 2 from the B1 test, and D1 already holds phase 2 →
+  // The mock is still at phase 2 from the B1 test, and the DB already holds phase 2 →
   // Tier A writes NOTHING this run. Rolling Tier B2 still refreshes the stalest
   // detail CRNs (no >7-day gate, no `now=` override — it fires every run).
   const run = await request.post(`/api/admin/refresh-run?term=${TERM}&delayMs=0`, {
@@ -443,7 +443,7 @@ function termGapRows(term: string): { sections: number; sectionGaps: number; cou
 test("capture dry-run lists gap terms, active first", async ({ request }) => {
   // Fixture view-only terms (global-setup.ts): 202700 complete (every fragment
   // stamped + a course row) → absent; 202695/202690 catalog, no details →
-  // present; 202680 no sections → absent. dryRun = D1 only, no Banner.
+  // present; 202680 no sections → absent. dryRun = DB only, no Banner.
   const res = await request.post("/api/admin/backfill?dryRun=1", { headers: ADMIN_HEADERS });
   expect(res.ok()).toBeTruthy();
   const body = await res.json();
@@ -708,10 +708,10 @@ test("backfill-attributes repopulates section_attribute from raw_json", async ()
     rw.close();
   }
 
-  // Run the CLI against the e2e D1 file (local mode, file override).
+  // Run the CLI against the e2e DB file (local mode, file override).
   execSync(`yarn ingest backfill-attributes --term ${TERM}`, {
     cwd: process.cwd(),
-    env: { ...process.env, SEARCH_D1_LOCAL_FILE: file },
+    env: { ...process.env, SEARCH_DB_FILE: file },
     stdio: "pipe",
   });
 
@@ -793,8 +793,8 @@ test("daily command refreshes, rolls up, and builds prereqs", () => {
     encoding: "utf8",
     env: {
       ...process.env,
-      SEARCH_D1_LOCAL_FILE: E2E_DB.search,
-      ANALYTICS_D1_LOCAL_FILE: E2E_DB.analytics,
+      SEARCH_DB_FILE: E2E_DB.search,
+      ANALYTICS_DB_FILE: E2E_DB.analytics,
       SIS_BASE_URL: "http://127.0.0.1:9999/StudentRegistrationSsb",
       CRSEAVAIL: "1",
       CRSEAVAIL_BASE_URL: `${MOCK_ORIGIN}/crseavail/api`,
@@ -853,7 +853,7 @@ test("daily command refreshes, rolls up, and builds prereqs", () => {
       .get(TERM) as { s: number | null };
     expect(stats.s).toBeGreaterThanOrEqual(started);
   } finally {
-    // This chromium-only spec shares D1 with the read-path specs the other
+    // This chromium-only spec shares the DB with the read-path specs the other
     // browsers run afterwards: drop the TERM rollups (they would add courses to
     // the analytics/prereq course pickers) and any prereq graph built for a term
     // other than the read-path fixture's 202710.

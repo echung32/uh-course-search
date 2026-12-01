@@ -5,11 +5,11 @@
  * write; no Banner, no analytics DB. Delete-and-replace per (term, campus) like
  * the analytics rollups. See docs/superpowers/specs/2026-06-24-prereq-graph-design.md.
  */
-import type { D1Like, D1PreparedStatement } from "@/lib/db/types";
+import type { SqlDb, SqlStatement } from "@/lib/db/types";
 import { parsePrereqText } from "@/lib/prereq/parse";
 import { resolvePrereqs, normalizeSubjectDescription, type ResolveContext } from "@/lib/prereq/resolve";
 
-const INSERT_CHUNK = 90; // ≤100-param remote-D1 cap
+const INSERT_CHUNK = 90; // ≤100 bound params per statement
 
 function chunk<T>(a: T[], n: number): T[][] {
   const out: T[][] = [];
@@ -23,7 +23,7 @@ interface OwningCourse {
   raw: string;
 }
 
-async function loadSubjectMap(db: D1Like, term: string): Promise<Map<string, string>> {
+async function loadSubjectMap(db: SqlDb, term: string): Promise<Map<string, string>> {
   // Primary source: section rows (Banner's subject_description field, e.g. "Information& Computer Sciences").
   const { results: secRows } = await db
     .prepare(
@@ -51,7 +51,7 @@ async function loadSubjectMap(db: D1Like, term: string): Promise<Map<string, str
   return map;
 }
 
-async function loadOfferedIds(db: D1Like, term: string, campus: string): Promise<Set<string>> {
+async function loadOfferedIds(db: SqlDb, term: string, campus: string): Promise<Set<string>> {
   const { results } = await db
     .prepare(
       `SELECT DISTINCT REPLACE(subject_course, ' ', '') AS id
@@ -63,7 +63,7 @@ async function loadOfferedIds(db: D1Like, term: string, campus: string): Promise
   return new Set(results.map((r) => r.id));
 }
 
-async function loadOwningCourses(db: D1Like, term: string): Promise<OwningCourse[]> {
+async function loadOwningCourses(db: SqlDb, term: string): Promise<OwningCourse[]> {
   const { results } = await db
     .prepare(
       `SELECT cs.campus_description AS campus,
@@ -92,7 +92,7 @@ export interface PrereqBuildSummary {
 }
 
 export async function buildPrereqGraph(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   nowMs: number = Date.now()
 ): Promise<PrereqBuildSummary> {
@@ -158,7 +158,7 @@ export async function buildPrereqGraph(
   await db.prepare("DELETE FROM course_prereq WHERE term = ?").bind(term).run();
 
   for (const part of chunk(courseRows, INSERT_CHUNK)) {
-    const stmts: D1PreparedStatement[] = part.map((r) =>
+    const stmts: SqlStatement[] = part.map((r) =>
       db.prepare(
         `INSERT INTO course_prereq (term, campus, course_id, ast_json, noncourse_json, synced_at)
          VALUES (?, ?, ?, ?, ?, ?)`
@@ -168,7 +168,7 @@ export async function buildPrereqGraph(
   }
   // 9 params/row → chunk of 9 rows keeps each batch well under the 100-param cap.
   for (const part of chunk(edgeRows, 9)) {
-    const stmts: D1PreparedStatement[] = part.map((r) =>
+    const stmts: SqlStatement[] = part.map((r) =>
       db.prepare(
         `INSERT INTO prereq_edge
            (term, campus, prereq_course_id, course_id, group_index, alt_index, min_grade, concurrent, prereq_offered)
@@ -196,7 +196,7 @@ export async function buildPrereqGraph(
  * storage and daily writes for no benefit, and would make the newest-by-code term
  * an Extension term. Falls back to the newest non-view-only term if none qualify.
  */
-export async function getPrimaryActiveTerm(db: D1Like): Promise<string | null> {
+export async function getPrimaryActiveTerm(db: SqlDb): Promise<string | null> {
   const primary = await db
     .prepare(
       `SELECT code FROM term
@@ -220,7 +220,7 @@ export async function getPrimaryActiveTerm(db: D1Like): Promise<string | null> {
  * every non-view-only term.
  */
 export async function buildAllPrereqGraphs(
-  db: D1Like,
+  db: SqlDb,
   opts: { terms?: string[]; log?: (m: string) => void; nowMs?: number } = {}
 ): Promise<PrereqBuildSummary[]> {
   const log = opts.log ?? (() => {});

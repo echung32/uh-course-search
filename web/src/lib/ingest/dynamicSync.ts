@@ -14,7 +14,7 @@
  */
 import { establishSession, getSubjects } from "@/lib/sis/client";
 import { markTermSubjectsSynced, upsertSubjects } from "@/lib/db/upsert";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { logSis } from "@/lib/log";
 import { searchDeadlineMs, withDeadline } from "@/lib/ingest/deadline";
 
@@ -34,7 +34,7 @@ function dynamicEnabled(): boolean {
  * shared across concurrent requests — see `pageCache`.
  */
 export async function ensureTermSubjects(
-  db: D1Like,
+  db: SqlDb,
   term: string
 ): Promise<number> {
   if (!dynamicEnabled()) return 0;
@@ -48,7 +48,7 @@ export async function ensureTermSubjects(
   return withDeadline(fetchAndStore(db, term), searchDeadlineMs(), `dynamic subjects ${term}`);
 }
 
-async function fetchAndStore(db: D1Like, term: string): Promise<number> {
+async function fetchAndStore(db: SqlDb, term: string): Promise<number> {
   logSis(`dynamic subjects ${term} — live Banner (term not backfilled)`);
   const session = await establishSession(term);
   const subjects = await getSubjects(session, term);

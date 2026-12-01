@@ -13,7 +13,7 @@
  * cross-list fetch worked; at least one course fact (not only a cross-list) was
  * compared; and every compared field matches >= 99%.
  */
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { caCourseDesc, caCourseGrading, caCourses, caCrossList, crseavailDelayMs } from "@/lib/crseavail/client";
 import { buildCourseFacts, crossListMap } from "@/lib/crseavail/map";
 import { checkUnitCourses, checkUnitGrading, loadCrnIndex, normalizeDescription, unitCampusCodes } from "./courseFacts";
@@ -92,7 +92,7 @@ const parse = (s: string | null): unknown => {
 };
 
 export async function crseavailParity(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   opts: { log?: (m: string) => void } = {}
 ): Promise<ParityReport> {

@@ -1,10 +1,10 @@
 /**
  * Worker-side DB access — the read path's only DB entry point.
  *
- * Both databases are SQLite files behind the home SQL gateway (`gatewayD1`,
+ * Both databases are SQLite files behind the home SQL gateway (`gatewayDb`,
  * over Cloudflare Tunnel + Access; see
  * docs/superpowers/specs/2026-11-24-home-backend-design.md). The Worker has no
- * D1 bindings, so `DB_GATEWAY_URL` (+ `DB_GATEWAY_SECRET`, and the Access
+ * database bindings, so `DB_GATEWAY_URL` (+ `DB_GATEWAY_SECRET`, and the Access
  * service token in production) must be set — locally via `.dev.vars` pointing
  * at `yarn dev:gateway`.
  *
@@ -17,15 +17,15 @@
  * `node:sqlite` backend never reaches the Worker bundle.
  */
 import { env } from "cloudflare:workers";
-import type { D1Like } from "./types";
-import { gatewayD1 } from "./gatewayClient";
+import type { SqlDb } from "./types";
+import { gatewayDb } from "./gatewayClient";
 import type { RateLimiter } from "@/lib/mcp/gate";
 
 type GatewayDb = "search" | "analytics";
-const gateways = new Map<GatewayDb, D1Like>();
+const gateways = new Map<GatewayDb, SqlDb>();
 
 /** The gateway-backed client for `db`. Throws when DB_GATEWAY_URL is unset. */
-function gatewayFor(db: GatewayDb): D1Like {
+function gatewayFor(db: GatewayDb): SqlDb {
   const e = env as Record<string, unknown>;
   const url = e.DB_GATEWAY_URL;
   if (typeof url !== "string" || url === "") {
@@ -36,7 +36,7 @@ function gatewayFor(db: GatewayDb): D1Like {
   }
   let client = gateways.get(db);
   if (!client) {
-    client = gatewayD1({
+    client = gatewayDb({
       url,
       db,
       secret: String(e.DB_GATEWAY_SECRET ?? ""),
@@ -49,12 +49,12 @@ function gatewayFor(db: GatewayDb): D1Like {
 }
 
 /** The search database. */
-export function getDb(): D1Like {
+export function getDb(): SqlDb {
   return gatewayFor("search");
 }
 
 /** The analytics rollup database. Read path only. */
-export function getAnalyticsDb(): D1Like {
+export function getAnalyticsDb(): SqlDb {
   return gatewayFor("analytics");
 }
 

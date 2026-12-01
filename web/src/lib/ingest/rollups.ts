@@ -9,9 +9,9 @@
  * maximum_enrollment = 0 (cross-listed / unrestricted sections) is preserved as
  * capped_sections so the read side computes an honest fill rate.
  */
-import type { D1Like, D1PreparedStatement } from "@/lib/db/types";
+import type { SqlDb, SqlStatement } from "@/lib/db/types";
 
-const INSERT_CHUNK = 90; // ≤100-param remote-D1 cap (≤11 params/row)
+const INSERT_CHUNK = 90; // ≤100 bound params per statement (≤11 params/row)
 
 function chunk<T>(a: T[], n: number): T[][] {
   const out: T[][] = [];
@@ -58,7 +58,7 @@ const AGG_COLS = `
   COALESCE(SUM(CASE WHEN maximum_enrollment > 0 THEN 1 ELSE 0 END), 0) AS capped_sections,
   COALESCE(SUM(wait_count), 0)         AS total_wait`;
 
-async function readCourseStats(searchDb: D1Like, term: string): Promise<CourseStatRow[]> {
+async function readCourseStats(searchDb: SqlDb, term: string): Promise<CourseStatRow[]> {
   const { results } = await searchDb
     .prepare(
       `SELECT subject,
@@ -81,7 +81,7 @@ async function readCourseStats(searchDb: D1Like, term: string): Promise<CourseSt
   return results;
 }
 
-async function readFacetStats(searchDb: D1Like, term: string): Promise<FacetStatRow[]> {
+async function readFacetStats(searchDb: SqlDb, term: string): Promise<FacetStatRow[]> {
   const out: FacetStatRow[] = [];
 
   // facet = 'all'
@@ -157,7 +157,7 @@ interface MeetingRow {
  * with no begin_time (async/online) are skipped — they have no clock slot. Done
  * in JS rather than SQL because the day fan-out is awkward to express in SQLite.
  */
-async function readMeetingStats(searchDb: D1Like, term: string): Promise<MeetingStatRow[]> {
+async function readMeetingStats(searchDb: SqlDb, term: string): Promise<MeetingStatRow[]> {
   const { results } = await searchDb
     .prepare(
       `SELECT cs.campus_description AS campus,
@@ -209,16 +209,16 @@ async function readMeetingStats(searchDb: D1Like, term: string): Promise<Meeting
 // synced_at predates the run are deleted as stale. A run that dies mid-write
 // leaves the prior rollups intact (some refreshed, none missing) instead of the
 // old delete-then-insert window where a failed insert left the term empty.
-// `INSERT_CHUNK` keeps each batch under the remote-D1 per-statement param cap.
+// `INSERT_CHUNK` keeps each batch under the 100 bound-param per-statement cap.
 
 async function writeCourseStats(
-  analyticsDb: D1Like,
+  analyticsDb: SqlDb,
   term: string,
   rows: CourseStatRow[],
   nowMs: number
 ): Promise<void> {
   for (const part of chunk(rows, INSERT_CHUNK)) {
-    const stmts: D1PreparedStatement[] = part.map((r) =>
+    const stmts: SqlStatement[] = part.map((r) =>
       analyticsDb
         .prepare(
           `INSERT INTO course_term_stats
@@ -250,13 +250,13 @@ async function writeCourseStats(
 }
 
 async function writeFacetStats(
-  analyticsDb: D1Like,
+  analyticsDb: SqlDb,
   term: string,
   rows: FacetStatRow[],
   nowMs: number
 ): Promise<void> {
   for (const part of chunk(rows, INSERT_CHUNK)) {
-    const stmts: D1PreparedStatement[] = part.map((r) =>
+    const stmts: SqlStatement[] = part.map((r) =>
       analyticsDb
         .prepare(
           `INSERT INTO term_facet_stats
@@ -284,13 +284,13 @@ async function writeFacetStats(
 }
 
 async function writeMeetingStats(
-  analyticsDb: D1Like,
+  analyticsDb: SqlDb,
   term: string,
   rows: MeetingStatRow[],
   nowMs: number
 ): Promise<void> {
   for (const part of chunk(rows, INSERT_CHUNK)) {
-    const stmts: D1PreparedStatement[] = part.map((r) =>
+    const stmts: SqlStatement[] = part.map((r) =>
       analyticsDb
         .prepare(
           `INSERT INTO term_meeting_stats
@@ -324,8 +324,8 @@ export interface RollupSummary {
  * the write helpers). `nowMs` is the per-run marker shared across all three.
  */
 export async function computeTermRollups(
-  searchDb: D1Like,
-  analyticsDb: D1Like,
+  searchDb: SqlDb,
+  analyticsDb: SqlDb,
   term: string,
   nowMs: number = Date.now()
 ): Promise<RollupSummary> {
@@ -352,8 +352,8 @@ export async function computeTermRollups(
 
 /** Recompute rollups for the given terms (default: every term in `term`). */
 export async function computeAllRollups(
-  searchDb: D1Like,
-  analyticsDb: D1Like,
+  searchDb: SqlDb,
+  analyticsDb: SqlDb,
   opts: { terms?: string[]; log?: (m: string) => void; nowMs?: number } = {}
 ): Promise<RollupSummary[]> {
   const log = opts.log ?? (() => {});

@@ -3,7 +3,7 @@
  * The read path never imports this module.
  */
 import type { AutocompleteItem, CourseSection } from "@/lib/sis/types";
-import type { D1Like, D1PreparedStatement } from "./types";
+import type { SqlDb, SqlStatement } from "./types";
 import type { RestrictionRule, Fee } from "@/lib/sis/parse/sectionDetail";
 import { refreshTermUsualDates } from "./usualDates";
 import {
@@ -18,15 +18,15 @@ import {
   type MeetingRow,
 } from "./mappers";
 
-// Multi-row INSERTs keep rows × columns ≤ 100 bound parameters. The cap came
-// from D1 (its REST /query endpoint rejected more, "too many SQL variables");
-// SQLite allows far more, but the ingestion write pattern and its tests were
-// tuned at this size, so it stays. The chunk size is derived from each table's
+// Multi-row INSERTs keep rows × columns ≤ 100 bound parameters, and IN-lists
+// stay ≤ 90 values. SQLite allows far more, but the ingestion write pattern and
+// its tests were tuned at this size (and it keeps each gateway statement small),
+// so it stays. The chunk size is derived from each table's
 // column count — e.g. a 23-column section row allows only 4 rows per insert.
-const D1_MAX_PARAMS = 100;
+const MAX_PARAMS = 100;
 
 function rowsPerChunk(columnCount: number): number {
-  return Math.max(1, Math.floor(D1_MAX_PARAMS / columnCount));
+  return Math.max(1, Math.floor(MAX_PARAMS / columnCount));
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -37,11 +37,11 @@ function chunk<T>(items: T[], size: number): T[][] {
 
 /** Builds a multi-row `INSERT ... VALUES (..),(..)` statement for `rows`. */
 function insertStatement<T extends Record<string, unknown>>(
-  db: D1Like,
+  db: SqlDb,
   table: string,
   columns: (keyof T)[],
   rows: T[]
-): D1PreparedStatement {
+): SqlStatement {
   const placeholders = rows
     .map(() => `(${columns.map(() => "?").join(",")})`)
     .join(",");
@@ -80,7 +80,7 @@ const ATTRIBUTE_COLUMNS: (keyof AttributeRow)[] = [
  * replaced. Returns the number of section rows inserted.
  */
 export async function insertSectionsAndChildren(
-  db: D1Like,
+  db: SqlDb,
   sections: CourseSection[],
   syncedAt: number
 ): Promise<number> {
@@ -105,11 +105,11 @@ export async function insertSectionsAndChildren(
 
 /** Multi-row INSERTs for a set of sections' child rows, chunked to the param cap. */
 function childInsertStatements(
-  db: D1Like,
+  db: SqlDb,
   facultyRows: FacultyRow[],
   meetingRows: MeetingRow[],
   attributeRows: AttributeRow[]
-): D1PreparedStatement[] {
+): SqlStatement[] {
   return [
     ...chunk(facultyRows, rowsPerChunk(FACULTY_COLUMNS.length)).map((part) =>
       insertStatement(db, "section_faculty", FACULTY_COLUMNS, part)),
@@ -122,14 +122,14 @@ function childInsertStatements(
 
 /** DELETEs of the given CRNs' child rows (and optionally the sections), ≤90 CRNs per IN-list. */
 function deleteStatements(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crns: string[],
   includeSections: boolean
-): D1PreparedStatement[] {
+): SqlStatement[] {
   const tables = ["section_attribute", "section_faculty", "section_meeting"];
-  // Dropping a section also drops its detail row: D1 enforces FKs (ON DELETE
-  // CASCADE did this implicitly), the self-hosted SQLite runs with FKs off.
+  // Dropping a section also drops its detail row explicitly: SQLite runs with
+  // FKs off (openSqliteFile), so the schema's ON DELETE CASCADE never fires.
   if (includeSections) tables.push("section_detail", "course_section");
   return chunk(crns, 90).flatMap((part) => {
     const inList = part.map(() => "?").join(",");
@@ -141,13 +141,13 @@ function deleteStatements(
 
 /**
  * Deletes section rows + their child faculty/meeting rows for the given CRNs in
- * the given term. Child rows are deleted explicitly (not relying on FK cascade,
- * which D1/local differ on). Chunked to ≤90 CRNs per IN-list so total binds
- * (term + 90 crns = 91) stay under the remote-D1 100-param cap. Returns the
+ * the given term. Child rows are deleted explicitly (FKs are off, so there is no
+ * cascade). Chunked to ≤90 CRNs per IN-list so total binds
+ * (term + 90 crns = 91) stay under the 100-param cap (MAX_PARAMS). Returns the
  * number of section rows deleted. No-op on empty crns.
  */
 export async function deleteSectionsAndChildren(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crns: string[]
 ): Promise<number> {
@@ -164,7 +164,7 @@ export async function deleteSectionsAndChildren(
  * rows updated.
  */
 export async function updateSectionRows(
-  db: D1Like,
+  db: SqlDb,
   sections: CourseSection[],
   syncedAt: number
 ): Promise<number> {
@@ -220,9 +220,9 @@ const SECTION_UPDATE_COLUMNS = SECTION_COLUMNS.filter(
 
 /** Builds a multi-row upsert (`INSERT … ON CONFLICT(term,crn) DO UPDATE`). */
 function upsertSectionStatement(
-  db: D1Like,
+  db: SqlDb,
   rows: CourseSectionRow[]
-): D1PreparedStatement {
+): SqlStatement {
   const placeholders = rows
     .map(() => `(${SECTION_COLUMNS.map(() => "?").join(",")})`)
     .join(",");
@@ -245,7 +245,7 @@ function upsertSectionStatement(
  * sections written.
  */
 export async function upsertSections(
-  db: D1Like,
+  db: SqlDb,
   sections: CourseSection[],
   syncedAt: number
 ): Promise<number> {
@@ -257,9 +257,9 @@ export async function upsertSections(
   const meetingRows = sections.flatMap(sectionToMeetingRows);
   const attributeRows = sections.flatMap(sectionToAttributeRows);
 
-  // Refresh child rows for just these CRNs (delete-then-insert; not relying on FK
-  // cascade, which D1/local differ on), all in ONE batch: this runs on the user
-  // request path (page cache), where each gateway batch() is a Worker subrequest
+  // Refresh child rows for just these CRNs (delete-then-insert; FKs are off, so
+  // there is no cascade), all in ONE batch: this runs on the user request path
+  // (page cache), where each gateway batch() is a Worker subrequest
   // (~50/invocation on Free) — per-chunk batches cost ~45 for a 50-section window.
   await db.batch([
     ...deleteStatements(db, term, crns, false),
@@ -272,7 +272,7 @@ export async function upsertSections(
 }
 
 /** Refreshes the term table from Banner's term list; recomputes view-only. */
-export async function upsertTerms(db: D1Like, terms: AutocompleteItem[]): Promise<void> {
+export async function upsertTerms(db: SqlDb, terms: AutocompleteItem[]): Promise<void> {
   const statements = terms.map((t, i) =>
     db
       .prepare(
@@ -291,7 +291,7 @@ export async function upsertTerms(db: D1Like, terms: AutocompleteItem[]): Promis
 
 /** Upserts the subject list for a term. */
 export async function upsertSubjects(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   subjects: AutocompleteItem[]
 ): Promise<void> {
@@ -309,7 +309,7 @@ export async function upsertSubjects(
 
 /** Seat-only update: patch counts + raw_json for already-stored sections. */
 export async function updateSeats(
-  db: D1Like,
+  db: SqlDb,
   sections: CourseSection[],
   syncedAt: number
 ): Promise<void> {
@@ -347,7 +347,7 @@ export async function updateSeats(
  * a shrunk Banner list doesn't leave stale options. Preserves Banner's order.
  */
 export async function replaceFilterOptions(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   kind: string,
   items: AutocompleteItem[]
@@ -389,7 +389,7 @@ export interface CourseFacts {
 }
 
 export async function upsertSectionRestrictions(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crn: string,
   d: { restrictions: RestrictionRule[] | null; rawHtml: string | null },
@@ -411,7 +411,7 @@ export async function upsertSectionRestrictions(
 }
 
 export async function upsertSectionExtras(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crn: string,
   d: {
@@ -459,7 +459,7 @@ const CROSSLIST_CHUNK = 90;
 
 /** Cross-list writes for many sections in one batch per <=90 entries. */
 export async function upsertSectionCrossLists(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   entries: Array<{ crn: string; crossListCrns: string[] | null; rawXlstHtml?: string | null }>,
   at: number
@@ -484,7 +484,7 @@ export async function upsertSectionCrossLists(
 }
 
 export async function upsertCourseFacts(
-  db: D1Like,
+  db: SqlDb,
   key: CourseKey,
   f: CourseFacts,
   source: "crseavail" | "banner",
@@ -546,7 +546,7 @@ export async function upsertCourseFacts(
 }
 
 export async function updateCourseDescription(
-  db: D1Like,
+  db: SqlDb,
   key: CourseKey,
   d: { description: string | null; rawDescriptionHtml: string | null },
   at: number
@@ -564,7 +564,7 @@ export async function updateCourseDescription(
 }
 
 export async function updateCoursePrereqs(
-  db: D1Like,
+  db: SqlDb,
   key: CourseKey,
   p: {
     prerequisites: string | null;
@@ -604,7 +604,7 @@ export async function updateCoursePrereqs(
 // ── term sync metadata ──────────────────────────────────────────────────────
 
 export async function markTermSynced(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   status: "ok" | "partial" | "error",
   syncedAt: number
@@ -637,19 +637,19 @@ export async function markTermSynced(
 }
 
 /** Records that a term's subjects have been enumerated (lazy subject path). */
-export async function markTermSubjectsSynced(db: D1Like, term: string, at: number): Promise<void> {
+export async function markTermSubjectsSynced(db: SqlDb, term: string, at: number): Promise<void> {
   await db.prepare("UPDATE term SET subjects_synced_at = ? WHERE code = ?").bind(at, term).run();
 }
 
 /** Removes section_detail rows for CRNs that no longer exist in a term. */
 export async function deleteSectionDetails(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   crns: string[]
 ): Promise<number> {
   if (crns.length === 0) return 0;
   let deleted = 0;
-  // Chunk to respect the remote-D1 ~100-param limit (see CLAUDE.md).
+  // Chunk to stay under the 100-param cap (MAX_PARAMS).
   for (const part of chunk(crns, 90)) {
     const placeholders = part.map(() => "?").join(",");
     await db
@@ -666,7 +666,7 @@ export interface SyncRunHandle {
 }
 
 export async function startSyncRun(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   kind: "full" | "terms" | "details" | "capture",
   startedAt: number
@@ -681,7 +681,7 @@ export async function startSyncRun(
 }
 
 export async function finishSyncRun(
-  db: D1Like,
+  db: SqlDb,
   handle: SyncRunHandle,
   fields: {
     finishedAt: number;

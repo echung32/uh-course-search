@@ -9,7 +9,7 @@
  */
 import { establishSession } from "@/lib/sis/client";
 import { crseavailEnabled } from "@/lib/crseavail/client";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { gapCount, getTermGaps } from "@/lib/db/queries";
 import { finishSyncRun, startSyncRun } from "@/lib/db/upsert";
 import { FILTER_KINDS, materializeCatalogFacets, syncFilterOptions } from "./details";
@@ -40,7 +40,7 @@ export interface CaptureOptions {
 const ck = (k: { campus: string; subject: string; courseNumber: string }) =>
   `${k.campus}|${k.subject}|${k.courseNumber}`;
 
-async function hasBannerFilterOptions(db: D1Like, term: string): Promise<boolean> {
+async function hasBannerFilterOptions(db: SqlDb, term: string): Promise<boolean> {
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM filter_option
@@ -52,7 +52,7 @@ async function hasBannerFilterOptions(db: D1Like, term: string): Promise<boolean
 }
 
 /** Keys of the term's existing course rows. */
-async function courseRowKeys(db: D1Like, term: string): Promise<Set<string>> {
+async function courseRowKeys(db: SqlDb, term: string): Promise<Set<string>> {
   const { results } = await db
     .prepare(
       `SELECT campus_description AS campus, subject, course_number AS courseNumber
@@ -63,7 +63,7 @@ async function courseRowKeys(db: D1Like, term: string): Promise<Set<string>> {
   return new Set(results.map(ck));
 }
 
-export async function captureTerm(db: D1Like, term: string, opts: CaptureOptions): Promise<CaptureResult> {
+export async function captureTerm(db: SqlDb, term: string, opts: CaptureOptions): Promise<CaptureResult> {
   const log = opts.log ?? (() => {});
   const { deadline, delayMs } = opts;
   const past = () => Date.now() > deadline;

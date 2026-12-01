@@ -5,7 +5,7 @@
  * PK prefix; reverse ("unlocks") walks prereq_course_id -> course_id via
  * idx_prereq_edge_reverse. Cycle-guarded by a visited set.
  */
-import type { D1Like, D1PreparedStatement } from "@/lib/db/types";
+import type { SqlDb, SqlStatement } from "@/lib/db/types";
 
 export interface GraphNode { id: string; subject: string; number: string; title: string | null; offered: boolean; }
 export interface GraphEdge {
@@ -20,7 +20,7 @@ interface EdgeRow {
 }
 
 /** Newest non-view-only term that has any prereq rows; falls back to newest non-view-only term. */
-export async function getCurrentPrereqTerm(db: D1Like): Promise<string | null> {
+export async function getCurrentPrereqTerm(db: SqlDb): Promise<string | null> {
   const withRows = await db
     .prepare(
       `SELECT cp.term AS code
@@ -36,7 +36,7 @@ export async function getCurrentPrereqTerm(db: D1Like): Promise<string | null> {
   return newest?.code ?? null;
 }
 
-/** ≤90 ids per IN-list keeps binds (term + campus + ids) under D1's 100-param cap. */
+/** ≤90 ids per IN-list keeps binds (term + campus + ids) under the 100-param cap (upsert.ts MAX_PARAMS). */
 const IN_CHUNK = 90;
 
 function chunkIds(ids: string[]): string[][] {
@@ -47,9 +47,9 @@ function chunkIds(ids: string[]): string[][] {
 
 /** Runs `build` once per ≤90-id chunk in ONE batch (one gateway request) and concatenates rows. */
 async function batchedRows<T>(
-  db: D1Like,
+  db: SqlDb,
   ids: string[],
-  build: (chunk: string[], inList: string) => D1PreparedStatement
+  build: (chunk: string[], inList: string) => SqlStatement
 ): Promise<T[]> {
   if (ids.length === 0) return [];
   const results = await db.batch(
@@ -64,7 +64,7 @@ async function batchedRows<T>(
  * subrequest) and the gateway does one index range scan per chunk, not per node.
  */
 async function levelNeighbors(
-  db: D1Like, term: string, campus: string, ids: string[], direction: "prereqs" | "unlocks"
+  db: SqlDb, term: string, campus: string, ids: string[], direction: "prereqs" | "unlocks"
 ): Promise<EdgeRow[]> {
   const col = direction === "prereqs" ? "course_id" : "prereq_course_id";
   return batchedRows<EdgeRow>(db, ids, (c, inList) =>
@@ -79,7 +79,7 @@ async function levelNeighbors(
 }
 
 export async function getPrereqSubgraph(
-  db: D1Like,
+  db: SqlDb,
   args: { term: string; campus: string; course: string; direction: "prereqs" | "unlocks" | "both"; depth: number }
 ): Promise<PrereqSubgraph> {
   const { term, campus } = args;

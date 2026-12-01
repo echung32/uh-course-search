@@ -354,7 +354,7 @@ export default async function globalSetup() {
   ).run("202710", "10005", JSON.stringify(["10004"]), now, now, now, now);
 
   // Instructor contact card for the faculty seeded on CRN 10001, so the details
-  // panel's instructor card renders from D1 (read path; no lazy fetch here).
+  // panel's instructor card renders from the DB (read path; no lazy fetch here).
   db.prepare(
     `INSERT INTO instructor
        (banner_id, display_name, title, department, college, email, raw_json, synced_at)
@@ -553,7 +553,7 @@ export default async function globalSetup() {
   // Build the prereq graph for the seeded backfilled term (read-path fixture).
   // Must run AFTER db.close() so node:sqlite releases the file handle first.
   // The e2e file this setup just seeded, by explicit path (not the .data/ default).
-  const { localSqliteD1 } = await import("../src/lib/db/client");
+  const { localSqliteDb } = await import("../src/lib/db/client");
   const { buildPrereqGraph } = await import("../src/lib/ingest/prereqGraph");
-  await buildPrereqGraph(localSqliteD1(E2E_DB.search), "202710");
+  await buildPrereqGraph(localSqliteDb(E2E_DB.search), "202710");
 }

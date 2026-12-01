@@ -26,7 +26,7 @@ import {
 import { parseCatalogDetails } from "@/lib/sis/parse/catalogDetails";
 import { parseCourseDescription } from "@/lib/sis/parse/text";
 import type { SisSession } from "@/lib/sis/types";
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import {
   upsertCourseFacts,
   type CourseFacts,
@@ -139,7 +139,7 @@ function envCap(): number {
 }
 
 /** Every (campus, subject, course) of the term with its stored facts state. */
-async function loadTermCourses(db: D1Like, term: string): Promise<TermCourse[]> {
+async function loadTermCourses(db: SqlDb, term: string): Promise<TermCourse[]> {
   const { results } = await db
     .prepare(
       `SELECT s.campus, s.subject, s.courseNumber, s.crn,
@@ -164,7 +164,7 @@ async function loadTermCourses(db: D1Like, term: string): Promise<TermCourse[]> 
 }
 
 /** CRN → course key for the whole term (the crseavail join, spec §3.2). */
-export async function loadCrnIndex(db: D1Like, term: string): Promise<{ index: CrnIndex; perUnit: Map<string, number> }> {
+export async function loadCrnIndex(db: SqlDb, term: string): Promise<{ index: CrnIndex; perUnit: Map<string, number> }> {
   const { results } = await db
     .prepare(
       `SELECT crn, IFNULL(campus_description, '') AS campus, subject, course_number AS courseNumber
@@ -193,9 +193,9 @@ interface CampusCodes {
   totals: Map<string, number>;
   validated: boolean;
 }
-const campusMaps = new WeakMap<D1Like, Promise<CampusCodes>>();
+const campusMaps = new WeakMap<SqlDb, Promise<CampusCodes>>();
 
-async function loadCampusCodes(db: D1Like): Promise<CampusCodes> {
+async function loadCampusCodes(db: SqlDb): Promise<CampusCodes> {
   let p = campusMaps.get(db);
   if (!p) {
     p = loadCampusCodeMap(db);
@@ -212,7 +212,7 @@ async function loadCampusCodes(db: D1Like): Promise<CampusCodes> {
 }
 
 /** The campus code map narrowed to each code's owning campus for this term (see ownCampusCodes). */
-export async function unitCampusCodes(db: D1Like, perUnit: Map<string, number>): Promise<Map<string, string>> {
+export async function unitCampusCodes(db: SqlDb, perUnit: Map<string, number>): Promise<Map<string, string>> {
   const { map, totals } = await loadCampusCodes(db);
   return ownCampusCodes(map, perUnit, totals);
 }
@@ -231,7 +231,7 @@ async function crseavailCampusCodes(): Promise<Set<string> | null> {
   }
 }
 
-async function loadCampusCodeMap(db: D1Like): Promise<CampusCodes> {
+async function loadCampusCodeMap(db: SqlDb): Promise<CampusCodes> {
   const { results: descs } = await db
     .prepare(
       `SELECT campus_description AS d, COUNT(*) AS n FROM course_section
@@ -271,7 +271,7 @@ async function loadCampusCodeMap(db: D1Like): Promise<CampusCodes> {
  * row with the same campus + code (spec §3.4). Null when a given code is unknown.
  */
 export async function resolveCatalogNames(
-  db: D1Like,
+  db: SqlDb,
   campus: string,
   collegeCode: string | null,
   departmentCode: string | null
@@ -299,7 +299,7 @@ export async function resolveCatalogNames(
  * course's MIN(crn), written with facts_source='banner'. Rotates sessions itself.
  */
 export async function bannerCourseFacts(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   courses: CourseKey[],
   opts: { delayMs?: number; deadline?: number; log?: (m: string) => void } = {}
@@ -410,7 +410,7 @@ export function breakerStep(s: BreakerState, outcome: "accepted" | "rejected" | 
 }
 
 export async function syncCourseFacts(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   opts: CourseFactsOptions
 ): Promise<CourseFactsResult> {
@@ -539,7 +539,7 @@ export async function syncCourseFacts(
  * rejection reason, or (accepted) the unit's courses crseavail did not cover.
  */
 async function fetchAndApplyUnit(
-  db: D1Like,
+  db: SqlDb,
   u: Unit,
   ca: CaUnit,
   unitName: string,
@@ -616,7 +616,7 @@ async function fetchAndApplyUnit(
 
 /** Names for one (campus, codes): stored rows first, else one Banner catalog lookup. */
 async function lookupNames(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   campus: string,
   coll: string | null,

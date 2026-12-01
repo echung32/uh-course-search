@@ -3,7 +3,7 @@
  * guards, else the per-CRN Banner fragment (fragments.bannerCrossList). See
  * docs/superpowers/specs/2026-11-25-crseavail-hybrid-ingest-design.md §3.3.
  */
-import type { D1Like } from "@/lib/db/types";
+import type { SqlDb } from "@/lib/db/types";
 import { upsertSectionCrossLists } from "@/lib/db/upsert";
 import { caCrossList, crseavailEnabled, CrseavailError } from "@/lib/crseavail/client";
 import { crossListMap } from "@/lib/crseavail/map";
@@ -24,7 +24,7 @@ const pastDeadline = (d?: number) => d !== undefined && Date.now() > d;
  * `failed` counts Banner fallback CRNs that could not be fetched.
  */
 export async function syncCrossList(
-  db: D1Like,
+  db: SqlDb,
   term: string,
   opts: {
     fallbackCrns: string[];

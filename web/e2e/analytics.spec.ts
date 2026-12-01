@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-// Read-path analytics tests: served from the seeded local analytics D1
+// Read-path analytics tests: served from the seeded local analytics DB
 // (e2e/global-setup.ts), no SIS. Runs on all browsers.
 
 test("api: enrollment-trend returns the seeded course series", async ({ request }) => {

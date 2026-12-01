@@ -1,5 +1,5 @@
 # Local Worker vars for `yarn dev` / `yarn preview`. Copy to .dev.vars.
-# The Worker has no D1 bindings: it reads both databases through the SQL gateway.
+# The Worker has no database bindings: it reads both databases through the SQL gateway.
 #
 # Option A, local data: run `yarn db:init` once, then `yarn dev:gateway`
 # alongside `yarn dev`. The secret must match dev:gateway's GATEWAY_SECRET.

@@ -1,14 +1,14 @@
 /**
- * Home-backend SQL gateway: executes D1-style statements against local SQLite
+ * Home-backend SQL gateway: executes prepared statements against local SQLite
  * files on behalf of the Cloudflare Worker (see
  * docs/superpowers/specs/2026-11-24-home-backend-design.md).
  *
  *   POST /v1/query  { db: "search" | "analytics",
  *                     statements: [{ sql, params }], batch: boolean }
- *               →   { results: D1Result[] }        (errors: { error })
+ *               →   { results: SqlResult[] }        (errors: { error })
  *   GET  /healthz   → 200 "ok" (no auth, no SQL)
  *
- * `batch: true` runs every statement in one transaction (D1-native atomicity);
+ * `batch: true` runs every statement in one transaction (atomic);
  * `batch: false` runs each statement on its own. Auth is a bearer secret; the
  * gateway is additionally only reachable through Cloudflare Tunnel + Access.
  *
@@ -19,8 +19,8 @@ import { timingSafeEqual } from "node:crypto";
 import { constants as sqlite } from "node:sqlite";
 import { z } from "zod";
 import { formatZodIssue } from "../src/lib/validation";
-import { localSqliteD1, openSqliteFile } from "../src/lib/db/client";
-import type { D1Like, D1Result } from "../src/lib/db/types";
+import { localSqliteDb, openSqliteFile } from "../src/lib/db/client";
+import type { SqlDb, SqlResult } from "../src/lib/db/types";
 
 export type GatewayDbName = "search" | "analytics";
 
@@ -108,8 +108,8 @@ function isSqlError(err: unknown): boolean {
 
 export function createGatewayServer(opts: GatewayOptions): Server {
   const log = opts.log ?? (() => {});
-  const dbs = new Map<GatewayDbName, D1Like>();
-  const getDb = (name: GatewayDbName): D1Like => {
+  const dbs = new Map<GatewayDbName, SqlDb>();
+  const getDb = (name: GatewayDbName): SqlDb => {
     let db = dbs.get(name);
     if (!db) {
       const f = opts.files[name];
@@ -122,16 +122,16 @@ export function createGatewayServer(opts: GatewayOptions): Server {
           ? sqlite.SQLITE_DENY
           : sqlite.SQLITE_OK
       );
-      db = localSqliteD1(conn);
+      db = localSqliteDb(conn);
       dbs.set(name, db);
     }
     return db;
   };
 
-  async function execute(db: D1Like, statements: Statement[], batch: boolean): Promise<D1Result[]> {
+  async function execute(db: SqlDb, statements: Statement[], batch: boolean): Promise<SqlResult[]> {
     const prepared = statements.map((s) => db.prepare(s.sql).bind(...s.params));
     if (batch) return db.batch(prepared);
-    const out: D1Result[] = [];
+    const out: SqlResult[] = [];
     for (const p of prepared) out.push(await p.all());
     return out;
   }

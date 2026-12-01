@@ -1,8 +1,8 @@
 /**
  * Application layer for the read path. Searches are served entirely from the
- * persistent D1 store (see docs/plans/d1-persistence.md); the live Banner API is
- * only touched by the ingestion / refresh jobs in lib/ingest. There is no
- * request-time cache or session pool anymore — D1 is the source of truth.
+ * persistent SQLite store behind the SQL gateway; the live Banner API is only
+ * touched by the ingestion / refresh jobs in lib/ingest and the cache-on-miss
+ * paths. The DB is the source of truth.
  */
 import { getDb } from "@/lib/db/binding";
 import {
@@ -55,7 +55,7 @@ export async function fetchSearchPage(
   return getSearchPageFromChunks(getDb(), params);
 }
 
-/** One section by (term, CRN) from D1 — the CRN search's read (null if absent). */
+/** One section by (term, CRN) from the DB — the CRN search's read (null if absent). */
 export async function fetchSectionByCrn(
   term: string,
   crn: string
