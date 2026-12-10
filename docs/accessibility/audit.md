@@ -1,6 +1,6 @@
 # WCAG 2.1 Level AA audit — UH Course Search
 
-**Status:** pre-fix audit, 2026-12-10. The post-fix re-audit is appended at the end once remediation lands.
+**Status:** all 20 findings below were fixed and re-tested on 2026-12-10 — see [Post-fix re-audit](#post-fix-re-audit) at the end. Everything above that section describes the app **before** the fixes. The conformance report is [`acr.md`](acr.md).
 
 ## Summary
 
@@ -255,3 +255,133 @@ finding was re-run by Claude during the merge.
   sandbox, so it drove a browser served from outside it, restricted to
   127.0.0.1 by a dead proxy. Neither auditor saw the other's report before
   the merge.
+
+## Post-fix re-audit
+
+**Date:** 2026-12-10 · **Build:** product code at `3a0ac26` (branch
+`a11y/wcag-21-aa`), production build over the same copy of the production
+database as the audit (term 202730).
+
+### Result
+
+- All **20 findings are fixed**, and the **17 criteria that failed now pass**.
+  No WCAG 2.1 Level A or AA failure is known in the app.
+- Cross-review, the post-fix spot-check and the re-audit found **8 further
+  problems in the fixes themselves** (5 graded Important); all are fixed too
+  (table below).
+- What this does **not** establish: nobody listened to a screen reader, used
+  voice control or a magnifier, or tested with disabled users. Names, roles,
+  states and live-region announcements were verified in Chromium's
+  accessibility tree only.
+
+### How it was re-tested
+
+- **Each finding has a regression test** that was seen to fail before its fix
+  and pass after: `web/e2e/a11y-search.spec.ts`, `a11y-analytics.spec.ts`,
+  `a11y-prereqs.spec.ts` (measured contrast in both themes, focus indicators,
+  tab order, announcements, reflow of tooltips, error flows). They run in
+  Chromium, Firefox and WebKit with the rest of the suite: **`yarn test` →
+  all passing**.
+- **axe-core gate:** `web/e2e/axe.spec.ts` scans 10 pages/states × 2 themes ×
+  2 viewports (40 scans) on every test run and fails on any WCAG 2.1 A/AA
+  violation (verified to fail on an injected `<img>` without `alt`).
+- **Real-data sweep** (`web/scripts/a11y-sweep.ts`, 36 scans): **0
+  violations**. axe's 30 "needs review" rows were resolved by hand: contrast
+  it could not compute (SVG text, cells scrolled out of a table region,
+  translucent layers) is covered by the computed-colour probe below; the
+  `aria-hidden-focus` rows are Radix's dialog focus-guard sentinels, which
+  hand focus on immediately; `aria-prohibited-attr` is React Flow's
+  zoom-button panel carrying an `aria-label` on a plain `div` (ignored by
+  assistive technology; each button inside has its own name).
+- **Computed-colour contrast probe** over all six page states in both themes:
+  **0 text or chart marks below threshold** (pre-fix: 118, all on the
+  analytics and prerequisites pages).
+- **Independent spot-check:** Codex re-tested all 22 of its original findings
+  on the fixed build with real data: 20 fixed, and the two it still
+  reproduces (X-15, X-19) are the ones dropped above as not being WCAG 2.1
+  failures. It then re-tested the three new problems it had raised against
+  `3a0ac26`: all fixed.
+- **Raw reports:** `raw/review-of-claude-by-codex.md` (cross-review) and
+  `raw/spotcheck-codex.md` (spot-check and re-check).
+
+### Findings
+
+| ID | Status | What changed | Evidence on the fixed build |
+|---|---|---|---|
+| F-01 | fixed | Each trend chart has an accessible name and a "Show data table" disclosure built from the plotted series; values are announced while exploring by keyboard. | Table cell = API value (Fall 2024 Mānoa enrollment 75,272 in both); arrow keys expose term + values in a status region. |
+| F-02 | fixed | Capacity line dashed, Enrolled solid (plot and legend); three too-light series colours darkened; data tables name every stacked series. | Every palette colour ≥ 3.09:1 (light) / 3.18:1 (dark) against the chart background (was 1.98–2.94:1). |
+| F-03 | fixed | Axis ticks and legend labels use theme text colours. | Ticks 4.76:1 light, 7.80:1 dark; legend labels 20.01:1 / 19.12:1. |
+| F-04 | fixed | Heatmap zero cells use the foreground colour. | 18.26:1 light, 13.98:1 dark (was 4.34:1). |
+| F-05 | fixed | Chart tooltips stay put while the pointer is on them; Esc dismisses. | Pointer moved onto the tooltip: same values, pointer hits the tooltip. |
+| F-06 | fixed | Tooltip is positioned inside the viewport; the clipping `overflow-hidden` is gone; dense tooltips use columns. | All 22 delivery-mode rows visible at 320×640, 640×400 @2x, 320×400 @2x, with text spacing, and at 200% text size. |
+| F-07 | fixed | Edges are not tab stops; course nodes get a 2 px outline at a 3 px offset. | Tab from Depth lands on the root course; 0 focusable edges; outline 20.01:1 light, 12.41:1 dark. |
+| F-08 | fixed | Not-offered nodes are no longer dimmed (dashed border kept); label uses the muted text colour at full strength. | 4.76:1 light, 7.80:1 dark (was 1.91 / 2.54:1). |
+| F-09 | fixed | React Flow attribution link restyled with theme colours. | ≥ 4.5:1 in both themes (test). |
+| F-10 | fixed | Arrow keys move the focused node 10 px (Shift: 50 px), announced; Enter/Space still re-center; the view pans to keep the node on screen. | (1032, 210) → (1042, 210) → Shift+Up (1042, 160); node stays inside the canvas after 40 moves. |
+| F-11 | fixed | The title un-truncates on keyboard focus and hover. | ENG 272's 272 px title wraps onto two lines within the 158 px node. |
+| F-12 | fixed | A failed graph request shows and announces its own message. | `alert`: "Couldn't load the prerequisite graph. Try again later."; no "No prerequisite data". |
+| F-13 | fixed | `--destructive` is a darker red in light and a lighter red in dark; destructive surfaces use a matching foreground. | Error banner 5.41:1 / 6.57:1, inline error 6.42:1 / 7.28:1 (light / dark). |
+| F-14 | fixed | `--input` border colour darkened (light) / lightened (dark). | Text inputs, menu buttons and pager buttons 3.26:1 in both themes (was 1.23 / 1.37:1). |
+| F-15 | fixed | The keyboard-active option has a 2 px inset outline in every list type (pickers, Attributes, Rows per page). | Outline 18.26:1 light, 9.85:1 dark against the highlighted option. |
+| F-16 | fixed | Days / Time / Room / Dates are real column headers under "Schedule"; lines of a multi-meeting section are numbered for assistive technology. | CRN 54558: "Meeting 1" pairs 9:00–10:15 AM with ART 132, "Meeting 2" 10:30–11:45 AM with POST 318A; blank slots are not numbered. |
+| F-17 | fixed | Open / Waitlist / Closed is written under the enrollment count; first column header is named "Details". | Status text 4.76:1 light, 7.80:1 dark. |
+| F-18 | fixed | The results status region says "Searching…" while a search runs. | Status: "Searching…" → "Showing 1–8 of 8 sections". |
+| F-19 | fixed | The freshness dialog's load error is an alert. | `alert: Failed to load coverage`; text 6.42:1 / 7.28:1. |
+| F-20 | fixed | A CRN that isn't five digits is flagged on the field with a message and example, is not looked up, and gets focus — from the field, the Search button, or a link. | Enter in CRN, Search button, and `?crn=abc`: invalid field, message shown, 0 lookups sent; 54558 then returns one section. |
+
+### Problems found in the fixes (all fixed)
+
+| Found by | Problem | Fix |
+|---|---|---|
+| Codex, reviewing Claude | F-15 only covered one of three list implementations (Attributes and Rows per page still 1.10:1). | Same outline on both; test covers all three in both themes. |
+| Codex, reviewing Claude | Pressing Search with a bad CRN left the error off screen and unannounced. | Focus moves to the field after the error renders. |
+| Codex, reviewing Claude | `?crn=abc` in a link bypassed validation ("No results found"). | The link path uses the same check and flags the field. |
+| Codex, reviewing Claude (minor) | Blank meeting slots were spoken as "Meeting 3:" with nothing after. | Blank slots are not numbered. |
+| Codex, spot-check | CRN error could render below a short viewport, and was not a live region when focus was already in the field. | The message is an alert and is scrolled into view. |
+| Codex, spot-check | A node moved by keyboard could leave the canvas with its focus ring (2.4.7). | The view pans to keep it visible. |
+| Codex, spot-check (minor) | A whitespace-only CRN in a link showed nothing. | Treated as no CRN. |
+| Claude, re-audit | F-02's "fills under 3:1" was three palette colours, not opacity — still failing after the first fix. | Colours replaced; a test pins every palette colour in both themes. |
+
+Claude's review of Codex's fixes found nothing that needed fixing (one
+naming nit, below).
+
+### Criteria
+
+All 17 criteria listed as failing in [Verdicts](#verdicts) — 1.1.1, 1.3.1,
+1.3.2, 1.4.1, 1.4.3, 1.4.4, 1.4.10, 1.4.11, 1.4.12, 1.4.13, 2.1.1, 2.4.3,
+2.4.7, 3.3.1, 3.3.3, 4.1.2, 4.1.3 — are now **pass**. The other 33 are
+unchanged (pass or not applicable).
+
+### Known and left as is
+
+- Long selected values in menu buttons are shortened with an ellipsis at
+  narrow widths (C-10): the full value shows when the menu opens.
+- The search progress bar under an artificial 7-second delay (X-15) and
+  navigation-only access to the four pages (X-19): not WCAG 2.1 failures, for
+  the reasons under [Dropped](#dropped).
+- The three chart disclosures are all named "Show data table" (each sits
+  under its own chart heading).
+- React Flow's zoom-button panel has an `aria-label` on a plain `div` (third
+  party; the buttons are named).
+- The F-16 header test checks column geometry rather than the programmatic
+  header association.
+
+### Two-agent notes (fix phase)
+
+- **Split:** Codex fixed F-01–F-12 (analytics, prerequisites) in its own
+  worktree; Claude fixed F-13–F-20 (search, shared components, theme tokens)
+  and wrote the shared test helpers and the axe gate. No file was edited by
+  both until after the merge.
+- **Review paid for itself in one direction:** Codex's review and spot-check
+  of Claude's work found five Important problems; Claude's review of Codex's
+  work found none. Both of Codex's sharpest catches were "the fix works on
+  the path the test takes" — a different list component, a different way of
+  submitting the form, a link instead of typing.
+- **Sandbox friction:** Codex's sandbox could not write the repository's
+  shared git metadata, so it handed over its commits as a verified git
+  bundle; it needed wrangler's config directory redirected into its worktree
+  to run the e2e stack.
+- **Environment trap:** the real-data audit server and the e2e suite shared
+  one build directory, so a test build briefly broke the audit server's
+  assets; the audit server now runs from its own copy of the build.
+
