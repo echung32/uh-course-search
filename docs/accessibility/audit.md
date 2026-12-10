@@ -267,7 +267,7 @@ database as the audit (term 202730).
 - All **20 findings are fixed**, and the **17 criteria that failed now pass**.
   No WCAG 2.1 Level A or AA failure is known in the app.
 - Cross-review, the post-fix spot-check and an independent final review found
-  **13 further problems** — in the fixes themselves, or in claims this
+  **14 further problems** — in the fixes themselves, or in claims this
   re-audit first made about them — 8 graded Important; all are fixed too
   (table below).
 - What this does **not** establish: nobody listened to a screen reader, used
@@ -295,10 +295,12 @@ database as the audit (term 202730).
   zoom-button panel carrying an `aria-label` on a plain `div` (ignored by
   assistive technology; each button inside has its own name).
 - **Computed-colour contrast probe** over all six page states in both themes:
-  **0 text or chart marks below threshold** (pre-fix: 118, all on the
-  analytics and prerequisites pages). The probe judges a stacked band by its
-  rendered fill (colour × opacity); an earlier version read only the outline
-  colour, which is how the F-02 fills were first passed wrongly (see below).
+  **no text below threshold, and no chart marks except the light-mode
+  stacked-band fills** (1.91–2.79:1; 18 bands, kept soft on purpose — see
+  F-02). Pre-fix: 118, all on the analytics and prerequisites pages. The probe
+  judges a band by its rendered fill (colour × opacity); an earlier version
+  read only the outline colour, which is how the F-02 fills were first passed
+  wrongly (see below).
 - **Independent spot-check:** Codex re-tested all 22 of its original findings
   on the fixed build with real data: 20 fixed, and the two it still
   reproduces (X-15, X-19) are the ones dropped above as not being WCAG 2.1
@@ -318,7 +320,7 @@ database as the audit (term 202730).
 | ID | Status | What changed | Evidence on the fixed build |
 |---|---|---|---|
 | F-01 | fixed | Each trend chart has an accessible name and a "Show data table" disclosure built from the plotted series; values are announced while exploring by keyboard. | Table cell = API value (Fall 2024 Mānoa enrollment 75,272 in both); arrow keys expose term + values in a status region. |
-| F-02 | fixed | Capacity line dashed, Enrolled solid (plot and legend); stacked bands drawn opaque with a background-coloured line between them; three too-light series colours darkened; data tables name every stacked series. | Rendered band fills on real data: lowest 3.09:1 light / 3.18:1 dark (university trend), 3.19:1 / 3.51:1 (delivery mode) against the chart background (was 1.83–2.92:1 as rendered, by the final review's calculation). Neighbouring bands are not all 3:1 against each other; the separator line, legend, tooltip and data table tell them apart. |
+| F-02 | fixed | Capacity line dashed, Enrolled solid (plot and legend); each stacked chart is followed by a data table naming every series and value; each band's edge is its own colour at full strength; three too-light series colours darkened. Dark mode: bands opaque with a background-coloured line between them. Light mode keeps soft fills (owner's choice): W3C's Understanding 1.4.11 does not require 3:1 for chart parts when the information is "available in another form, such as in a table that follows the graph". | Band edges (series colours at full strength) ≥ 3.09:1 against the background in both themes. Dark-mode fills ≥ 3.18:1 (university trend) / 3.51:1 (delivery mode). Light-mode fills 1.91–2.79:1 as rendered, covered by the data table. Neighbouring bands are not all 3:1 against each other; the edges, legend, tooltip and data table tell them apart. |
 | F-03 | fixed | Axis ticks and legend labels use theme text colours. | Ticks 4.76:1 light, 7.80:1 dark; legend labels 20.01:1 / 19.12:1. |
 | F-04 | fixed | Heatmap zero cells use the foreground colour. | 18.26:1 light, 13.98:1 dark (was 4.34:1). |
 | F-05 | fixed | Chart tooltips stay put while the pointer is on them; Esc dismisses. The tooltip sits just below (or above) the pointer rather than under it. | Pointer moved onto the tooltip: same values, pointer hits the tooltip. Sweeping the pointer across the real-data chart showed each of the 8 terms it passed (before: stuck on the first). |
@@ -350,7 +352,8 @@ database as the audit (term 202730).
 | Codex, spot-check | A node moved by keyboard could leave the canvas with its focus ring (2.4.7). | The view pans to keep it visible. |
 | Codex, spot-check (minor) | A whitespace-only CRN in a link showed nothing. | Treated as no CRN. |
 | Claude, re-audit | Three F-02 palette colours were under 3:1 even at full strength. | Colours replaced; a test pins every palette colour in both themes. |
-| Final review | F-02 was then reported fixed on the palette colours alone, but the bands were drawn at 60–70% opacity: as rendered, every university-trend band was still under 3:1. | Bands are opaque with separator lines; a test measures the computed fill, and the probe was corrected. |
+| Final review | F-02 was then reported fixed on the palette colours alone, but the bands were drawn at 60–70% opacity: as rendered, every university-trend band was still under 3:1. | Bands were made opaque with separator lines and the probe was corrected. On review of the result the owner found the light-mode colours too harsh, so light mode went back to soft fills, resting 1.4.11 on the data table (the original R1 position); dark mode stays opaque. A test pins both. |
+| Owner, reviewing screenshots | The stacked-chart tooltips' colour squares were white: they take the band's outline colour, which the opaque-band fix had set to the card colour. | Outlines are the series colour again; a test checks every square against the card in both themes. |
 | Final review | The hoverable chart tooltip (F-05) sat under the pointer and swallowed mouse movement: sweeping across a chart stuck on one term. A regression for mouse users. | Tooltip placed clear of the pointer's row; a test sweeps across a dense chart. |
 | Final review | On the analytics page a failed request showed "No data" — the same defect as F-12 — and empty-result messages there and on the graph were not status messages (4.1.3). | A failed chart shows and announces "Couldn't load this chart. Try again later."; empty messages are status messages. |
 | Final review (minor) | The "Closed" badge fell to 4.4:1 while hovered. | Hover tint raised; test covers both themes. |

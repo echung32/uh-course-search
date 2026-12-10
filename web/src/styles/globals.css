@@ -173,3 +173,10 @@ html body[data-scroll-locked] {
     opacity: 0.5;
   }
 }
+
+/* Stacked analytics charts in dark mode: translucent bands turn muddy on the
+   dark card, so they are opaque (each at least 3:1 on the card) with a line in
+   the card colour between neighbours. Light mode keeps the soft fills. */
+.dark .stacked-band .recharts-area-area { fill-opacity: 1; }
+.dark .stacked-band .recharts-area-curve { stroke: hsl(var(--card)); stroke-width: 1.5px; }
+

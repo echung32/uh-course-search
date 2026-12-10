@@ -269,7 +269,9 @@ test.describe("announcements and input errors", () => {
     }
     await expect(page.getByLabel("Course Number")).toBeFocused();
     const headerBottom = await page.locator("body > header").evaluate((h) => h.getBoundingClientRect().bottom);
-    const fieldTop = await page.getByLabel("Course Number").evaluate((el) => el.getBoundingClientRect().top);
-    expect(fieldTop).toBeGreaterThanOrEqual(headerBottom);
+    // Polled: under load WebKit finishes the focus scroll after the key press
+    // returns. Without the fix the settled position is still under the header.
+    await expect.poll(() => page.getByLabel("Course Number").evaluate((el) => el.getBoundingClientRect().top))
+      .toBeGreaterThanOrEqual(headerBottom);
   });
 });

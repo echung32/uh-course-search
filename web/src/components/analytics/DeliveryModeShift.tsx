@@ -63,13 +63,16 @@ export function DeliveryModeShift({
               dataKey={k}
               name={k}
               stackId="1"
-              // Opaque fills keep every band 3:1 against the card (WCAG 1.4.11);
-              // neighbours can't all contrast with each other, so a line in the
-              // card colour separates them.
-              stroke="hsl(var(--card))"
-              strokeWidth={1.5}
+              // Light mode keeps soft fills: under WCAG 1.4.11 the bands aren't
+              // "required for understanding" because the data table below the
+              // chart gives every value, and each band's edge is its own colour
+              // at full strength. Dark mode draws them opaque with separators
+              // (globals.css, .stacked-band). The stroke is also the tooltip's
+              // colour square, so it must stay the series colour.
+              className="stacked-band"
+              stroke={PALETTE[i % PALETTE.length]}
               fill={PALETTE[i % PALETTE.length]}
-              fillOpacity={1}
+              fillOpacity={0.7}
             />
           ))}
         </AreaChart>

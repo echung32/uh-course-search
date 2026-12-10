@@ -72,7 +72,7 @@ for (const colorScheme of THEMES) {
       }
     });
 
-    test("F-02: stacked bands are drawn opaque, 3:1 against the background and their separators", async ({ page }) => {
+    test("F-02: stacked bands: soft fills with full-colour edges in light mode, opaque 3:1 fills with separators in dark", async ({ page }) => {
       await page.goto("/analytics?range=all");
       for (const name of ["University enrollment trend", "Delivery-mode shift"]) {
         const card = chartCard(page, name);
@@ -90,11 +90,42 @@ for (const colorScheme of THEMES) {
         }));
         expect(marks.length).toBeGreaterThan(0);
         for (const mark of marks) {
-          expect(mark.opacity, `${name} ${mark.fill}`).toBe(1);
-          expect(await contrastRatio(page, mark.fill, mark.background), `${name} ${mark.fill} on ${mark.background}`).toBeGreaterThanOrEqual(3);
-          // Neighbouring bands can't all contrast with each other; a separator line in the background colour divides them.
-          expect(await contrastRatio(page, mark.fill, mark.edge), `${name} ${mark.fill} vs separator ${mark.edge}`).toBeGreaterThanOrEqual(3);
+          if (colorScheme === "light") {
+            // Soft fills (WCAG 1.4.11 rests on the data table that follows each chart);
+            // each band's edge is its own colour at full strength, at least 3:1 on the card.
+            expect(mark.opacity, `${name} ${mark.fill}`).toBeLessThan(1);
+            expect(mark.edge, `${name} edge`).toBe(mark.fill);
+            expect(await contrastRatio(page, mark.edge, mark.background), `${name} ${mark.edge} on ${mark.background}`).toBeGreaterThanOrEqual(3);
+          } else {
+            expect(mark.opacity, `${name} ${mark.fill}`).toBe(1);
+            expect(await contrastRatio(page, mark.fill, mark.background), `${name} ${mark.fill} on ${mark.background}`).toBeGreaterThanOrEqual(3);
+            // Neighbouring bands can't all contrast with each other; a separator line in the background colour divides them.
+            expect(await contrastRatio(page, mark.fill, mark.edge), `${name} ${mark.fill} vs separator ${mark.edge}`).toBeGreaterThanOrEqual(3);
+          }
         }
+      }
+    });
+
+    test("stacked-chart tooltips show each series' colour square", async ({ page }) => {
+      await page.goto("/analytics?range=all");
+      for (const name of ["University enrollment trend", "Delivery-mode shift"]) {
+        const card = chartCard(page, name);
+        const chart = card.getByRole("application");
+        await chart.focus();
+        await page.keyboard.press("ArrowRight");
+        const rows = card.locator(".recharts-tooltip-wrapper li").filter({ has: page.locator("span[aria-hidden]") });
+        await expect(rows.first()).toBeVisible();
+        const squares = await rows.evaluateAll((items) => items.map((li) => ({
+          name: li.querySelector(".text-muted-foreground")?.textContent?.trim() ?? "",
+          color: getComputedStyle(li.querySelector("span[aria-hidden]")!).backgroundColor,
+          card: (() => { let e: Element | null = li; while (e) { const c = getComputedStyle(e).backgroundColor; if (c !== "rgba(0, 0, 0, 0)") return c; e = e.parentElement; } return ""; })(),
+        })));
+        expect(squares.length).toBeGreaterThan(0);
+        for (const square of squares) {
+          expect(square.color, `${name}: ${square.name}`).not.toBe(square.card);
+          expect(await contrastRatio(page, square.color, square.card), `${name}: ${square.name}`).toBeGreaterThanOrEqual(3);
+        }
+        await page.keyboard.press("Escape");
       }
     });
 
