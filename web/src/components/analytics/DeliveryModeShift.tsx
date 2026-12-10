@@ -13,8 +13,11 @@ import {
 import { pivotByTerm, toPercent, type FacetTrendPoint } from "./pivot";
 import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
+import { ChartDataTable } from "./ChartDataTable";
 
+const CHART_TITLE = "Delivery-mode shift";
 const PALETTE = ["#2563eb", "#16a34a", "#d97706", "#7c3aed", "#dc2626", "#0891b2"];
+const formatPercent = (value: number) => `${value.toFixed(1)}%`;
 
 export function DeliveryModeShift({
   points,
@@ -46,7 +49,8 @@ export function DeliveryModeShift({
   return (
     <div>
       <ResponsiveContainer width="100%" height={320}>
-        <AreaChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+        <AreaChart title={CHART_TITLE} desc="Use Left and Right Arrow to explore terms, or open the data table below."
+          data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
           <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} />
           <YAxis fontSize={12} unit="%" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
@@ -54,7 +58,7 @@ export function DeliveryModeShift({
             content={
               <ChartTooltip
                 labelFormatter={termLabel}
-                valueFormatter={(v) => `${v.toFixed(1)}%`}
+                valueFormatter={formatPercent}
                 sortByValue
                 hideZero
               />
@@ -75,6 +79,12 @@ export function DeliveryModeShift({
         </AreaChart>
       </ResponsiveContainer>
       <ChartLegend keys={keys} palette={PALETTE} />
+      <ChartDataTable caption={CHART_TITLE} columns={keys} formatValue={formatPercent}
+        rows={data.map((row) => ({
+          id: String(row.term),
+          term: termLabel(String(row.term)),
+          values: keys.map((key) => Number(row[key])),
+        }))} />
     </div>
   );
 }

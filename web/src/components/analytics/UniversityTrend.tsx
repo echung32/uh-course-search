@@ -12,9 +12,12 @@ import {
 } from "recharts";
 import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
+import { ChartDataTable } from "./ChartDataTable";
 import { pivotByTerm, topNByTotal, type FacetTrendPoint } from "./pivot";
 
 export type { FacetTrendPoint };
+
+const CHART_TITLE = "University enrollment trend";
 
 const PALETTE = [
   "#2563eb", "#16a34a", "#dc2626", "#d97706", "#7c3aed",
@@ -49,7 +52,8 @@ export function UniversityTrend({
   return (
     <div>
       <ResponsiveContainer width="100%" height={320}>
-        <AreaChart data={rows} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+        <AreaChart title={CHART_TITLE} desc="Use Left and Right Arrow to explore terms, or open the data table below."
+          data={rows} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
           <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} />
           <YAxis fontSize={12} allowDecimals={false} />
@@ -69,6 +73,12 @@ export function UniversityTrend({
         </AreaChart>
       </ResponsiveContainer>
       <ChartLegend keys={keys} palette={PALETTE} />
+      <ChartDataTable caption={CHART_TITLE} columns={keys}
+        rows={rows.map((row) => ({
+          id: String(row.term),
+          term: termLabel(String(row.term)),
+          values: keys.map((key) => Number(row[key])),
+        }))} />
     </div>
   );
 }

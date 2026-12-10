@@ -12,6 +12,9 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { ChartTooltip } from "./ChartTooltip";
+import { ChartDataTable } from "./ChartDataTable";
+
+const CHART_TITLE = "Course enrollment over time";
 
 export interface CourseTrendPoint {
   term: string;
@@ -52,16 +55,25 @@ export function EnrollmentOverTime({
     return <p className="text-sm text-muted-foreground">No data for this course.</p>;
   }
   return (
-    <ResponsiveContainer width="100%" height={320}>
-      <LineChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-        <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} />
-        <YAxis fontSize={12} allowDecimals={false} />
-        <Tooltip content={<ChartTooltip labelFormatter={termLabel} />} />
-        <Legend />
-        <Line type="monotone" dataKey="enrollment" name="Enrolled" stroke="#2563eb" strokeWidth={2} dot={false} />
-        <Line type="monotone" dataKey="capacity" name="Capacity" stroke="#16a34a" strokeWidth={2} dot={false} />
-      </LineChart>
-    </ResponsiveContainer>
+    <div>
+      <ResponsiveContainer width="100%" height={320}>
+        <LineChart title={CHART_TITLE} desc="Use Left and Right Arrow to explore terms, or open the data table below."
+          data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} />
+          <YAxis fontSize={12} allowDecimals={false} />
+          <Tooltip content={<ChartTooltip labelFormatter={termLabel} />} />
+          <Legend />
+          <Line type="monotone" dataKey="enrollment" name="Enrolled" stroke="#2563eb" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="capacity" name="Capacity" stroke="#16a34a" strokeWidth={2} dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+      <ChartDataTable caption={CHART_TITLE} columns={["Enrolled", "Capacity"]}
+        rows={data.map(({ term, enrollment, capacity }) => ({
+          id: term,
+          term: termLabel(term),
+          values: [enrollment, capacity],
+        }))} />
+    </div>
   );
 }
