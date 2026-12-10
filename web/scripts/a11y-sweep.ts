@@ -117,6 +117,9 @@ async function main() {
             throw new Error(`scenario "${name}" (${theme}, ${vpName}) did not reach its state: ${(err as Error).message}`);
           }
           await page.waitForTimeout(300); // let transitions settle before scanning
+          // The sticky site header overlaps content as axe scrolls through the page, so axe
+          // can't decide contrast for most text ("partially obscured"). Un-stick it for the scan.
+          await page.addStyleTag({ content: "body > header { position: static !important; }" });
           const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
           writeFileSync(join(out, `${name}__${theme}__${vpName}.json`), JSON.stringify(result, null, 2));
           files++;
