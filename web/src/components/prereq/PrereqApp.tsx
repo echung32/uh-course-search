@@ -24,6 +24,7 @@ import {
   type ColorMode,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import "./prereq.css";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { useQueryStates, parseAsString, parseAsStringLiteral, parseAsInteger } from "nuqs";
 import { layoutGraph, NODE_W } from "./layout";
@@ -41,6 +42,17 @@ import { cn } from "@/lib/utils";
 import type { GraphNode, GraphEdge, PrereqSubgraph } from "@/lib/db/prereqQueries";
 
 type Direction = "prereqs" | "unlocks" | "both";
+
+const NODE_MOVE_DIRECTIONS = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+} as const;
+
+const GRAPH_ARIA_LABELS = {
+  "node.a11yDescription.default": "Press Enter or Space to re-center on this course. Use the arrow keys to move it. Hold Shift for larger steps.",
+};
 
 // Edge colors chosen to read on both light and dark canvases.
 const REQ_COLOR = "#64748b"; // slate-500 — an all-required (AND) prerequisite
@@ -64,7 +76,8 @@ function CourseNode({ data }: NodeProps) {
       className={cn(
         "rounded-md border bg-card px-3 py-2 text-card-foreground shadow-sm",
         d.isRoot && "border-primary ring-2 ring-primary/40",
-        !d.offered && "border-dashed opacity-60"
+        // F-08: Keep the availability text at full theme contrast.
+        !d.offered && "border-dashed"
       )}
       style={{ width: NODE_W }}
     >
@@ -73,11 +86,11 @@ function CourseNode({ data }: NodeProps) {
       <Handle type="target" position={Position.Bottom} isConnectable={false} className="!h-1.5 !w-1.5 !border-0 !bg-muted-foreground" />
       <div className="font-mono text-sm font-semibold leading-tight">{d.code}</div>
       {d.title && (
-        <div className="truncate text-xs text-muted-foreground" title={d.title}>
+        <div className="course-node-title truncate text-xs text-muted-foreground">
           {d.title}
         </div>
       )}
-      {!d.offered && <div className="text-[10px] leading-tight text-muted-foreground/80">not offered this term</div>}
+      {!d.offered && <div className="text-[10px] leading-tight text-muted-foreground">not offered this term</div>}
       <Handle type="source" position={Position.Top} isConnectable={false} className="!h-1.5 !w-1.5 !border-0 !bg-muted-foreground" />
     </div>
   );
@@ -247,9 +260,11 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
   // dense graph). Re-synced whenever a new graph is computed.
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [moveAnnouncement, setMoveAnnouncement] = useState("");
   useEffect(() => {
     setNodes(computedNodes);
     setEdges(computedEdges);
+    setMoveAnnouncement("");
   }, [computedNodes, computedEdges, setNodes, setEdges]);
 
   const onNodeClick = useCallback((_: unknown, node: Node) => setQ({ course: node.id }), [setQ]);
@@ -311,12 +326,29 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
         </div>
       </div>
 
-      <div ref={canvas} className="h-[620px] overflow-hidden rounded-md border" data-testid="prereq-canvas"
+      <div ref={canvas} className="prereq-canvas h-[620px] overflow-hidden rounded-md border" data-testid="prereq-canvas"
         onKeyDownCapture={(event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          const target = event.target as HTMLElement;
-          const id = target.matches(".react-flow__node") ? target.dataset.id : null;
+          const target = event.target;
+          const id = target instanceof HTMLElement && target.matches(".react-flow__node") ? target.dataset.id : null;
           if (!id) return;
+
+          // F-10: Move only the focused node, without changing its selection or URL.
+          const movement = NODE_MOVE_DIRECTIONS[event.key as keyof typeof NODE_MOVE_DIRECTIONS];
+          if (movement && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            const focusedNode = nodes.find((node) => node.id === id);
+            if (!focusedNode) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const step = event.shiftKey ? 50 : 10;
+            const [dx, dy] = movement;
+            const position = { x: focusedNode.position.x + dx * step, y: focusedNode.position.y + dy * step };
+            setNodes((current) => current.map((node) => node.id === id ? { ...node, position } : node));
+            const direction = event.key.slice("Arrow".length).toLowerCase();
+            setMoveAnnouncement(`${focusedNode.data.code} moved ${direction} ${step} pixels. Position ${Math.round(position.x)}, ${Math.round(position.y)}.`);
+            return;
+          }
+
+          if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
           event.stopPropagation();
           if (id === course) return;
@@ -338,6 +370,8 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
             nodeTypes={nodeTypes}
             onNodeClick={onNodeClick}
             nodesConnectable={false}
+            edgesFocusable={false}
+            ariaLabelConfig={GRAPH_ARIA_LABELS}
             fitView
             fitViewOptions={{ padding: 0.2 }}
             minZoom={0.1}
@@ -363,6 +397,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
         )}
       </div>
 
+      <div role="status" className="sr-only" aria-atomic="true">{moveAnnouncement}</div>
       {!loading && computedEdges.length > 0 && (
         <details className="rounded-md border px-3 py-2 text-sm">
           <summary className="cursor-pointer font-medium">Relationships in this graph</summary>
@@ -381,7 +416,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
           <span className="inline-block w-6 border-t-2 border-dashed" style={{ borderColor: colorMode === "dark" ? OR_COLOR_DARK : OR_COLOR }} />
           one of (alternatives)
         </span>
-        <span>Arrows point toward the course they unlock. Select a node to re-center. Drag to rearrange.</span>
+        <span>Edges point toward the course they unlock. Select a node to re-center. Drag or use the arrow keys to move a focused node. Hold Shift for larger steps.</span>
         {loadMs != null && !loading && (
           <span className="ml-auto tabular-nums" title="Time to fetch this graph">
             loaded in {Math.round(loadMs)} ms
