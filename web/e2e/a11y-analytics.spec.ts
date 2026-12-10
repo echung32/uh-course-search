@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { THEMES, textContrast } from "./a11y-helpers";
 
 const TREND_HEADINGS = [
   "Course enrollment over time",
@@ -48,3 +49,141 @@ test("F-01: each trend chart has a data table with its plotted values", async ({
     }
   }
 });
+
+for (const colorScheme of THEMES) {
+  test.describe(colorScheme, () => {
+    test.use({ colorScheme });
+
+    test("F-03: chart ticks and legend labels meet minimum text contrast", async ({ page }) => {
+      await page.goto("/analytics?range=all");
+      for (const name of TREND_HEADINGS) {
+        const card = chartCard(page, name);
+        const ticks = card.locator(".recharts-cartesian-axis-tick-value");
+        await expect(ticks.first()).toBeVisible();
+        for (const label of await ticks.all()) {
+          expect.soft(await textContrast(label), `${name} axis tick`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      const card = chartCard(page, "Course enrollment over time");
+      for (const name of ["Enrolled", "Capacity"]) {
+        const label = card.locator(".recharts-legend-wrapper").getByText(name, { exact: true });
+        expect.soft(await textContrast(label), name).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    test("F-04: zero counts meet minimum text contrast", async ({ page }) => {
+      await page.goto("/analytics?term=202710");
+      const zero = page.getByRole("table", { name: "Class meetings by day of week and start hour" })
+        .getByRole("cell", { name: "0", exact: true }).first();
+      await expect(zero).toBeVisible();
+      expect(await textContrast(zero)).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+}
+
+test("F-02: the capacity line has a dash pattern", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/analytics?range=all");
+  const lines = chartCard(page, "Course enrollment over time").locator(".recharts-line-curve");
+  await expect(lines).toHaveCount(2);
+  await expect(lines.and(page.locator('[stroke="#2563eb"]'))).toHaveCSS("stroke-dasharray", "none");
+  await expect(lines.and(page.locator('[stroke="#16a34a"]'))).not.toHaveCSS("stroke-dasharray", "none");
+  const card = chartCard(page, "Course enrollment over time");
+  await expect(card.getByRole("img", { name: "Capacity legend icon" }).locator("line"))
+    .toHaveAttribute("stroke-dasharray", "5 4");
+  await expect(card.getByRole("img", { name: "Enrolled legend icon" }).locator("line"))
+    .toHaveCSS("stroke-dasharray", "none");
+});
+
+test("F-05: a chart tooltip keeps its values when hovered and dismisses on Escape", async ({ page }) => {
+  await page.goto("/analytics?range=all");
+  const card = chartCard(page, "University enrollment trend");
+  await card.getByRole("application").hover({ position: { x: 190, y: 100 } });
+  const tooltip = card.locator(".recharts-tooltip-wrapper > div");
+  await expect(tooltip).toBeVisible();
+  const original = await tooltip.textContent();
+  expect(original).toContain("University of Hawaii at Manoa");
+  const row = await tooltip.locator("li").first().boundingBox();
+  expect(row).not.toBeNull();
+  await page.mouse.move(row!.x + row!.width / 2, row!.y + row!.height / 2);
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveText(original!);
+  expect(await tooltip.evaluate((panel, point) =>
+    panel.contains(document.elementFromPoint(point.x, point.y)),
+    { x: row!.x + row!.width / 2, y: row!.y + row!.height / 2 })).toBeTruthy();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+});
+
+test("F-01: keyboard navigation announces the active term and values", async ({ page }) => {
+  await page.goto("/analytics?range=all");
+  const chart = page.getByRole("application", { name: "University enrollment trend" });
+  await chart.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("status").filter({ hasText: /Fall 2026.*University of Hawaii at Manoa/ })).toBeAttached();
+});
+
+test("F-06: the tooltip goes out of view when its chart is scrolled off screen", async ({ page }) => {
+  await page.goto("/analytics?range=all");
+  const card = chartCard(page, "Delivery-mode shift");
+  const chart = card.getByRole("application");
+  const tooltip = card.locator(".recharts-tooltip-wrapper > div");
+  await chart.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tooltip).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(chart).toBeFocused();
+  await expect(tooltip).toBeHidden();
+});
+
+const tooltipModes = [
+  { name: "phone", viewport: { width: 320, height: 640 }, deviceScaleFactor: 1 },
+  { name: "200% page zoom", viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 },
+  { name: "phone with text spacing", viewport: { width: 320, height: 640 }, deviceScaleFactor: 1, spacing: true },
+  { name: "200% text size", viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, textZoom: true },
+];
+
+for (const mode of tooltipModes) {
+  test.describe(mode.name, () => {
+    test.use({ viewport: mode.viewport, deviceScaleFactor: mode.deviceScaleFactor });
+
+    test("F-06: all 22 delivery-mode tooltip rows fit", async ({ page }) => {
+      const categories = Array.from({ length: 22 }, (_, index) =>
+        `Instruction ${index + 1} ${index % 2 ? "and Directed Study" : ""}`.trim());
+      await page.route("**/api/analytics/delivery-mode", (route) => route.fulfill({
+        json: {
+          points: ["202610", "202710"].flatMap((term) => categories.map((facetValue, index) => ({
+            term, facetValue, enrollment: 0, sections: index + 1,
+          }))),
+        },
+      }));
+      await page.goto("/analytics?range=all");
+      if (mode.spacing) {
+        await page.addStyleTag({
+          content: "*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}",
+        });
+      }
+      if (mode.textZoom) await page.addStyleTag({ content: "html{font-size:200%!important}" });
+      const card = chartCard(page, "Delivery-mode shift");
+      await card.getByRole("application").focus();
+      await page.keyboard.press("ArrowRight");
+      const rows = card.locator(".recharts-tooltip-wrapper li");
+      await expect(rows).toHaveCount(22);
+      await expect.poll(() => rows.evaluateAll((items) => items.every((item) => {
+        const rect = item.getBoundingClientRect();
+        const epsilon = 1;
+        if (rect.left < -epsilon || rect.top < -epsilon ||
+            rect.right > innerWidth + epsilon || rect.bottom > innerHeight + epsilon) return false;
+        for (let parent = item.parentElement; parent; parent = parent.parentElement) {
+          const { overflowX, overflowY } = getComputedStyle(parent);
+          const bounds = parent.getBoundingClientRect();
+          if (/hidden|clip|auto|scroll/.test(overflowX) &&
+              (rect.left < bounds.left - epsilon || rect.right > bounds.right + epsilon)) return false;
+          if (/hidden|clip|auto|scroll/.test(overflowY) &&
+              (rect.top < bounds.top - epsilon || rect.bottom > bounds.bottom + epsilon)) return false;
+        }
+        return true;
+      }))).toBe(true);
+    });
+  });
+}

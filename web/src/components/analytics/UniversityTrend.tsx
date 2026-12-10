@@ -7,7 +7,6 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
   ResponsiveContainer,
 } from "recharts";
 import { ChartLegend } from "./ChartLegend";
@@ -55,9 +54,10 @@ export function UniversityTrend({
         <AreaChart title={CHART_TITLE} desc="Use Left and Right Arrow to explore terms, or open the data table below."
           data={rows} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} />
-          <YAxis fontSize={12} allowDecimals={false} />
-          <Tooltip content={<ChartTooltip labelFormatter={termLabel} sortByValue hideZero showTotal />} />
+          {/* F-03: Axis labels inherit the theme's readable text color. */}
+          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} tick={{ fill: "hsl(var(--muted-foreground))" }} />
+          <YAxis fontSize={12} tick={{ fill: "hsl(var(--muted-foreground))" }} allowDecimals={false} />
+          <ChartTooltip labelFormatter={termLabel} sortByValue hideZero showTotal />
           {keys.map((k, i) => (
             <Area
               key={k}

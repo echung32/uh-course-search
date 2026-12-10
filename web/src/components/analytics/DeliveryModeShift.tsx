@@ -7,7 +7,6 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
   ResponsiveContainer,
 } from "recharts";
 import { pivotByTerm, toPercent, type FacetTrendPoint } from "./pivot";
@@ -52,18 +51,10 @@ export function DeliveryModeShift({
         <AreaChart title={CHART_TITLE} desc="Use Left and Right Arrow to explore terms, or open the data table below."
           data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} />
-          <YAxis fontSize={12} unit="%" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
-          <Tooltip
-            content={
-              <ChartTooltip
-                labelFormatter={termLabel}
-                valueFormatter={formatPercent}
-                sortByValue
-                hideZero
-              />
-            }
-          />
+          {/* F-03: Axis labels inherit the theme's readable text color. */}
+          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} tick={{ fill: "hsl(var(--muted-foreground))" }} />
+          <YAxis fontSize={12} tick={{ fill: "hsl(var(--muted-foreground))" }} unit="%" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
+          <ChartTooltip labelFormatter={termLabel} valueFormatter={formatPercent} sortByValue hideZero />
           {keys.map((k, i) => (
             <Area
               key={k}

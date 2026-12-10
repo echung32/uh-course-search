@@ -7,7 +7,6 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
   Legend,
   ResponsiveContainer,
 } from "recharts";
@@ -60,12 +59,14 @@ export function EnrollmentOverTime({
         <LineChart title={CHART_TITLE} desc="Use Left and Right Arrow to explore terms, or open the data table below."
           data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} />
-          <YAxis fontSize={12} allowDecimals={false} />
-          <Tooltip content={<ChartTooltip labelFormatter={termLabel} />} />
-          <Legend />
-          <Line type="monotone" dataKey="enrollment" name="Enrolled" stroke="#2563eb" strokeWidth={2} dot={false} />
-          <Line type="monotone" dataKey="capacity" name="Capacity" stroke="#16a34a" strokeWidth={2} dot={false} />
+          {/* F-03: Axis labels inherit the theme's readable text color. */}
+          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} tick={{ fill: "hsl(var(--muted-foreground))" }} />
+          <YAxis fontSize={12} tick={{ fill: "hsl(var(--muted-foreground))" }} allowDecimals={false} />
+          <ChartTooltip labelFormatter={termLabel} />
+          {/* F-02, F-03: Preserve series styles in the legend and use theme text for labels. */}
+          <Legend iconType="plainline" labelStyle={{ color: "hsl(var(--foreground))" }} />
+          <Line type="monotone" dataKey="enrollment" name="Enrolled" stroke="#2563eb" strokeWidth={2} dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="capacity" name="Capacity" stroke="#16a34a" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
       <ChartDataTable caption={CHART_TITLE} columns={["Enrolled", "Capacity"]}

@@ -63,9 +63,10 @@ function ControlGroup({ id, title, subtitle, controls, children }: {
   controls: React.ReactNode; children: React.ReactNode;
 }) {
   const headingId = `${id}-heading`;
+  // F-06: The plot tooltip can extend beyond this section to fit the viewport.
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
-      <div className="border-b bg-muted/50 p-4">
+    <section aria-labelledby={headingId} className="rounded-lg border">
+      <div className="rounded-t-lg border-b bg-muted/50 p-4">
         <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <h2 id={headingId} className="text-lg font-semibold">{title}</h2>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
@@ -451,7 +452,8 @@ function AnalyticsAppInner({
           <EnrollmentOverTime points={shownPoints} termLabel={chartTermLabel} />
         </Section>
 
-        <Section title="University enrollment trend" description="Total enrollment per term, stacked by campus or college.">
+        {/* F-02: Point users to the text equivalent of the colored bands. */}
+        <Section title="University enrollment trend" description="Total enrollment per term, stacked by campus or college. Open the data table for values by term.">
           <LocalControls>
             <Button type="button" size="sm" variant={facet === "campus" ? "default" : "outline"} aria-pressed={facet === "campus"} onClick={() => setFacet("campus")}>By campus</Button>
             <Button type="button" size="sm" variant={facet === "college" ? "default" : "outline"} aria-pressed={facet === "college"} onClick={() => setFacet("college")}>By college</Button>
@@ -459,7 +461,7 @@ function AnalyticsAppInner({
           <UniversityTrend points={uniInRange} rankPoints={uni} termLabel={chartTermLabel} />
         </Section>
 
-        <Section title="Delivery-mode shift" description="Share of sections by schedule type over time.">
+        <Section title="Delivery-mode shift" description="Share of sections by schedule type over time. Open the data table for values by term.">
           <DeliveryModeShift points={deliveryInRange} rankPoints={delivery} termLabel={chartTermLabel} />
         </Section>
       </ControlGroup>
