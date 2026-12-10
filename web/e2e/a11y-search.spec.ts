@@ -55,6 +55,27 @@ for (const colorScheme of THEMES) {
       expect(outline.width).toBeGreaterThanOrEqual(2);
       expect(await boundaryContrast(active, "outlineColor")).toBeGreaterThanOrEqual(3);
     });
+
+    test("F-15: the active Attributes option and focused Rows per page option have a 3:1 indicator", async ({ page }) => {
+      await page.goto(RESULTS);
+      await waitForResults(page);
+      const hasRing = async (option: import("@playwright/test").Locator) => {
+        // Retrying: Radix moves focus between options as the pointer settles.
+        await expect(option).toHaveCSS("outline-style", "solid");
+        await expect(option).toHaveCSS("outline-width", "2px");
+        expect(await boundaryContrast(option, "outlineColor")).toBeGreaterThanOrEqual(3);
+      };
+      await page.locator("#attributes").click();
+      await page.getByRole("listbox", { name: "Attributes" }).waitFor();
+      await page.keyboard.press("ArrowDown");
+      const activeId = await page.locator('[role="combobox"][aria-activedescendant]').last().getAttribute("aria-activedescendant");
+      await hasRing(page.locator(`[id="${activeId}"]`));
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("combobox", { name: "Rows per page" }).click();
+      await page.keyboard.press("ArrowDown");
+      await hasRing(page.locator('[role="option"]:focus'));
+    });
   });
 }
 
@@ -96,6 +117,8 @@ test.describe("results table structure", () => {
       return [...copy.querySelectorAll('[data-testid="meeting-part"]')].map((n) => n.textContent).join(" | ");
     });
     expect(visible).toBe("10:30–11:20 AM | 6:00–7:50 PM | —");
+    // A blank slot (no set days for the online meeting) gets no number of its own.
+    await expect(row.getByTestId("schedule-days")).toHaveText(/^Meeting 1:\s*MWF\s*Meeting 2:\s*T$/);
     // A single-meeting row is not numbered.
     await expect(page.getByRole("row").filter({ hasText: "10004" }).getByTestId("schedule-time")).not.toContainText("Meeting");
   });
@@ -148,6 +171,33 @@ test.describe("announcements and input errors", () => {
     await crn.fill("10005");
     await expect(crn).not.toHaveAttribute("aria-invalid", "true");
     await expect(page.getByText("Enter a 5-digit CRN, e.g. 71843.")).toHaveCount(0);
+  });
+
+  test("F-20: submitting from the Search button moves focus to the flagged CRN field", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(RESULTS);
+    await waitForResults(page);
+    const crn = page.getByLabel("CRN", { exact: true });
+    await crn.fill("abc");
+    await page.getByRole("button", { name: "Search", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(crn).toBeFocused();
+    await expect(crn).toHaveAccessibleDescription(/Enter a 5-digit CRN/);
+    await expect(page.getByText("Enter a 5-digit CRN, e.g. 71843.")).toBeInViewport();
+  });
+
+  test("F-20: a malformed CRN in a shared link is flagged, not searched", async ({ page }) => {
+    const crnRequests: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/search") && r.url().includes("crn=")) crnRequests.push(r.url());
+    });
+    await page.goto("/?term=202710&crn=abc");
+    const crn = page.getByLabel("CRN", { exact: true });
+    await expect(crn).toHaveValue("abc");
+    await expect(crn).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Enter a 5-digit CRN, e.g. 71843.")).toBeVisible();
+    await expect(page.getByText("No results found")).toHaveCount(0);
+    expect(crnRequests).toEqual([]);
   });
 
   test("X-14: a focused field is not hidden under the sticky header", async ({ page }) => {

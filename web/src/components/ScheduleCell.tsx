@@ -129,7 +129,8 @@ function ScheduleColumn({
         {parts.map((part, i) => (
           <Fragment key={i}>
             {/* sr-only is absolutely positioned, so it adds no line or gap. */}
-            {numbered && <span className="sr-only">{`Meeting ${i + 1}: `}</span>}
+            {/* A blank slot (e.g. no set days) gets no number: "Meeting 3:" alone says nothing. */}
+            {numbered && part !== "" && <span className="sr-only">{`Meeting ${i + 1}: `}</span>}
             <div data-testid="meeting-part" className="flex h-5 items-center whitespace-nowrap">
               {part}
             </div>

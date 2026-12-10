@@ -74,6 +74,11 @@ const DISCRETE_DELAY_MS = 120;
 const COURSE_NUMBER_RE = /^\d{3,4}[A-Z]{0,2}$/i;
 const CRN_RE = /^\d{5}$/;
 
+/** Whether a CRN has Banner's five-digit shape (an empty CRN is not a CRN search). */
+export function isWellFormedCrn(crn: string): boolean {
+  return CRN_RE.test(crn.trim());
+}
+
 /** Whether the draft is complete enough to search without an explicit submit. */
 export function isAutoSearchable(v: SearchFormValues): boolean {
   if (!v.term) return false;
@@ -135,7 +140,9 @@ export function SearchForm({
   const [openOnly, setOpenOnly] = useState(initialValues.openOnly);
   const [crn, setCrn] = useState(initialValues.crn);
   // Set when Search is pressed with a CRN that isn't five digits; cleared on edit.
-  const [crnError, setCrnError] = useState(false);
+  // Also set on mount for a shared link whose CRN is malformed (SearchApp skips that lookup).
+  const [crnError, setCrnError] = useState(() => !!initialValues.crn.trim() && !isWellFormedCrn(initialValues.crn));
+  const crnInput = useRef<HTMLInputElement>(null);
   const [attributes, setAttributes] = useState<string[]>(initialValues.attributes);
   const [attributeOptions, setAttributeOptions] = useState<AutocompleteItem[]>([]);
   const [attributesLoading, setAttributesLoading] = useState(false);
@@ -333,8 +340,11 @@ export function SearchForm({
     if (!term) return;
     // A malformed CRN would only come back as "No results" — say what's wrong
     // on the field instead (WCAG 3.3.1, 3.3.3).
-    if (draft.crn && !CRN_RE.test(draft.crn)) {
+    if (draft.crn && !isWellFormedCrn(draft.crn)) {
       setCrnError(true);
+      // Take the user to the field: focusing it scrolls it into view and reads
+      // the error (its aria-describedby), even when Search was pressed.
+      crnInput.current?.focus();
       return;
     }
     commit(draft);
@@ -396,6 +406,7 @@ export function SearchForm({
           <Label htmlFor="crn">CRN</Label>
           <Input
             id="crn"
+            ref={crnInput}
             inputMode="numeric"
             placeholder="e.g. 71843"
             value={crn}

@@ -165,7 +165,7 @@ export function MultiCombobox({
           {filtered.map((option, index) => (
             <div role="option" key={option.value} id={optionId(index)}
               aria-selected={selectedSet.has(option.value)}
-              className={cn("flex cursor-pointer items-center rounded-sm px-2 py-1.5 text-sm", index === activeIndex && "bg-accent text-accent-foreground")}
+              className={cn("flex cursor-pointer items-center rounded-sm px-2 py-1.5 text-sm", index === activeIndex && "bg-accent text-accent-foreground outline-solid outline-2 -outline-offset-2 outline-ring")}
               onPointerMove={() => setActiveValue(option.value)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => { setActiveValue(option.value); toggle(option.value); }}
