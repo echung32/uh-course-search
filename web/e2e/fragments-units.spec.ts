@@ -1,6 +1,7 @@
 // Node-only unit tests for the per-fragment DB writers and migration 0017.
 import { test, expect } from "@playwright/test";
 import { freshSearchDb, type FreshSearchDb } from "./sqlite-fixture";
+import { MOCK_ORIGIN } from "./ports";
 import { getCourseCatalog } from "../src/lib/db/queries";
 import { parseCourseDescription } from "../src/lib/sis/parse/text";
 import type { SqlDb, SqlStatement } from "../src/lib/db/types";
@@ -191,7 +192,7 @@ test("upsertCourseFacts never nulls description or touches prereqs", async () =>
 });
 
 // ---- Banner fragment fetchers (against the mock SIS) ----
-const MOCK = process.env.E2E_MOCK_ORIGIN ?? "http://127.0.0.1:9999";
+const MOCK = MOCK_ORIGIN;
 const FRAG_TERM = "202730";
 
 test.describe("fragment fetchers", () => {

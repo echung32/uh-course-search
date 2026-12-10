@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { GATEWAY_COUNTER_ORIGIN } from "./ports";
 
 // The home server (or its tunnel) going away is a routine state now that the DB
 // lives there. Read routes must answer with their usual JSON error — not Astro's
 // bare 500 — so the UI can say "backend offline" instead of choking on HTML.
 // Drives the e2e gateway harness's /down switch (e2e/gateway-server.ts).
 
-const CONTROL = "http://127.0.0.1:8789/down";
+const CONTROL = `${GATEWAY_COUNTER_ORIGIN}/down`;
 
 test.describe("home backend unreachable", () => {
   // Not serial: every route must report on its own (the suite runs on one worker).
