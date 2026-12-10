@@ -57,3 +57,53 @@ for (const colorScheme of THEMES) {
     });
   });
 }
+
+test.describe("results table structure", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/?term=202710&subject=ICS");
+    await waitForResults(page);
+  });
+
+  test("F-16: each schedule column has its own header under Schedule", async ({ page }) => {
+    await expect(page.getByRole("columnheader", { name: "Schedule" })).toBeVisible();
+    for (const name of ["Days", "Time", "Room", "Dates"]) {
+      await expect(page.getByRole("columnheader", { name, exact: true })).toHaveCount(1);
+    }
+    // A schedule cell is announced under its own column header.
+    const row = page.getByRole("row").filter({ hasText: "10005" });
+    const headerOf = async (testId: string) =>
+      row.getByTestId(testId).evaluate((td) => {
+        const table = td.closest("table")!;
+        const x = td.getBoundingClientRect().left + 1;
+        const ths = [...table.querySelectorAll("thead tr:last-child th")];
+        return ths.find((th) => {
+          const r = th.getBoundingClientRect();
+          return r.left <= x && x <= r.right;
+        })?.textContent;
+      });
+    expect(await headerOf("schedule-days")).toBe("Days");
+    expect(await headerOf("schedule-dates")).toBe("Dates");
+  });
+
+  test("F-16: multi-meeting lines are numbered for screen readers, visible text unchanged", async ({ page }) => {
+    const row = page.getByRole("row").filter({ hasText: "10005" });
+    const time = row.getByTestId("schedule-time");
+    await expect(time).toHaveText(/Meeting 1:.*10:30–11:20 AM.*Meeting 2:.*6:00–7:50 PM.*Meeting 3:/);
+    // What a sighted user sees: the cell's lines without the visually hidden numbering.
+    const visible = await time.evaluate((el) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll(".sr-only").forEach((n) => n.remove());
+      return [...copy.querySelectorAll('[data-testid="meeting-part"]')].map((n) => n.textContent).join(" | ");
+    });
+    expect(visible).toBe("10:30–11:20 AM | 6:00–7:50 PM | —");
+    // A single-meeting row is not numbered.
+    await expect(page.getByRole("row").filter({ hasText: "10004" }).getByTestId("schedule-time")).not.toContainText("Meeting");
+  });
+
+  test("F-17: section status is visible text, and the first column header is named", async ({ page }) => {
+    const row = page.getByRole("row").filter({ hasText: "10005" });
+    await expect(row.getByTestId("section-status")).toBeVisible();
+    await expect(row.getByTestId("section-status")).toHaveText(/^(Open|Waitlist|Closed)$/);
+    await expect(page.getByRole("columnheader", { name: "Details" })).toHaveCount(1);
+  });
+});

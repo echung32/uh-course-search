@@ -1,5 +1,5 @@
 import { decodeBannerText } from "@/lib/bannerText";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { CalendarDays } from "lucide-react";
 import { TableCell } from "@/components/ui/table";
 import {
@@ -13,8 +13,11 @@ import {
 } from "@/lib/meetingTime";
 import type { DateRange, MeetingTime } from "@/lib/sis/types";
 
+/** The Schedule group's sub-columns, in order; each gets its own header cell. */
+export const SCHEDULE_HEADERS = ["Days", "Time", "Room", "Dates"] as const;
+
 /** How many table columns the Schedule group spans (Days | Time | Room | Dates). */
-export const SCHEDULE_COLUMNS = 4;
+export const SCHEDULE_COLUMNS = SCHEDULE_HEADERS.length;
 
 /**
  * The results table's Schedule group: Days | Time | Room | Dates as four real
@@ -24,6 +27,10 @@ export const SCHEDULE_COLUMNS = 4;
  * the four columns (the old Days/Times + Location columns drifted apart as soon
  * as a room wrapped). Dates appear only when they differ from the term's usual
  * range. Meetings with no set time go last.
+ *
+ * With more than one meeting, each line carries a visually hidden "Meeting N:"
+ * so a screen reader moving down one column can still tell which meeting a
+ * time or room belongs to (WCAG 1.3.1).
  */
 export function ScheduleCells({
   meetings,
@@ -62,26 +69,31 @@ export function ScheduleCells({
     );
   }
 
+  const numbered = lines.length > 1;
   return (
     <>
       <ScheduleColumn
+        numbered={numbered}
         testId="days"
         className="font-semibold"
         parts={lines.map((l) => l.days)}
       />
       <ScheduleColumn
+        numbered={numbered}
         testId="time"
         parts={lines.map((l) =>
           l.timeMuted ? <span className="text-muted-foreground">{l.time}</span> : l.time
         )}
       />
       <ScheduleColumn
+        numbered={numbered}
         testId="room"
         parts={lines.map((l) =>
           l.roomMuted ? <span className="text-muted-foreground">{l.room}</span> : l.room
         )}
       />
       <ScheduleColumn
+        numbered={numbered}
         testId="dates"
         className="text-xs text-muted-foreground"
         parts={lines.map((l) =>
@@ -103,19 +115,25 @@ export function ScheduleCells({
 function ScheduleColumn({
   testId,
   parts,
+  numbered = false,
   className = "",
 }: {
   testId: string;
   parts: ReactNode[];
+  numbered?: boolean;
   className?: string;
 }) {
   return (
     <TableCell data-testid={`schedule-${testId}`} className="px-2 text-sm tabular-nums">
       <div className={`flex flex-col gap-0.5 ${className}`}>
         {parts.map((part, i) => (
-          <div key={i} data-testid="meeting-part" className="flex h-5 items-center whitespace-nowrap">
-            {part}
-          </div>
+          <Fragment key={i}>
+            {/* sr-only is absolutely positioned, so it adds no line or gap. */}
+            {numbered && <span className="sr-only">{`Meeting ${i + 1}: `}</span>}
+            <div data-testid="meeting-part" className="flex h-5 items-center whitespace-nowrap">
+              {part}
+            </div>
+          </Fragment>
         ))}
       </div>
     </TableCell>
