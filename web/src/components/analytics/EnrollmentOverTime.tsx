@@ -51,7 +51,7 @@ export function EnrollmentOverTime({
 }) {
   const data = React.useMemo(() => aggregateByTerm(points), [points]);
   if (data.length === 0) {
-    return <p className="text-sm text-muted-foreground">No data for this course.</p>;
+    return <p role="status" className="text-sm text-muted-foreground">No data for this course.</p>;
   }
   return (
     <div>

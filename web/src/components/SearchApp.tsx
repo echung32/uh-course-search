@@ -257,6 +257,7 @@ function SearchAppInner({ terms }: SearchAppProps) {
     // A whitespace-only CRN is no CRN (the form shows it as empty).
     const crn = q.crn.trim();
     if (crn && !isWellFormedCrn(crn)) {
+      requestSeq.current++; // the aborted request is stale: its rejection must not show as an error
       inflight.current?.abort();
       setResults(null);
       setError(null);

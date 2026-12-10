@@ -426,7 +426,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
             <Controls showInteractive={false} />
           </ReactFlow>
         ) : !loadError && (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+          <div role="status" className="flex h-full items-center justify-center text-sm text-muted-foreground">
             {course ? "No prerequisite data for this course." : "Select a course to explore its prerequisites."}
           </div>
         )}

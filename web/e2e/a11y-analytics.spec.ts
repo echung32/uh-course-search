@@ -72,6 +72,32 @@ for (const colorScheme of THEMES) {
       }
     });
 
+    test("F-02: stacked bands are drawn opaque, 3:1 against the background and their separators", async ({ page }) => {
+      await page.goto("/analytics?range=all");
+      for (const name of ["University enrollment trend", "Delivery-mode shift"]) {
+        const card = chartCard(page, name);
+        const bands = card.locator("path.recharts-area-area");
+        await expect(bands.first()).toBeVisible();
+        const marks = await bands.evaluateAll((paths) => paths.map((path) => {
+          const cs = getComputedStyle(path);
+          let background = "";
+          for (let e: Element | null = path; e && !background; e = e.parentElement) {
+            const c = getComputedStyle(e).backgroundColor;
+            if (c !== "rgba(0, 0, 0, 0)" && c !== "transparent") background = c;
+          }
+          const edge = path.parentElement!.querySelector("path.recharts-area-curve");
+          return { fill: cs.fill, opacity: Number(cs.fillOpacity) * Number(cs.opacity), background, edge: edge ? getComputedStyle(edge).stroke : "" };
+        }));
+        expect(marks.length).toBeGreaterThan(0);
+        for (const mark of marks) {
+          expect(mark.opacity, `${name} ${mark.fill}`).toBe(1);
+          expect(await contrastRatio(page, mark.fill, mark.background), `${name} ${mark.fill} on ${mark.background}`).toBeGreaterThanOrEqual(3);
+          // Neighbouring bands can't all contrast with each other; a separator line in the background colour divides them.
+          expect(await contrastRatio(page, mark.fill, mark.edge), `${name} ${mark.fill} vs separator ${mark.edge}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+
     test("F-03: chart ticks and legend labels meet minimum text contrast", async ({ page }) => {
       await page.goto("/analytics?range=all");
       for (const name of TREND_HEADINGS) {
@@ -205,3 +231,51 @@ for (const mode of tooltipModes) {
     });
   });
 }
+
+test("F-05: moving the pointer across a chart still changes the tooltip's term", async ({ page }) => {
+  // A dense tooltip (22 series, as in the real delivery-mode data) is wide
+  // enough to sit under the pointer; it must not block scrubbing.
+  const categories = Array.from({ length: 22 }, (_, index) => `Instruction ${index + 1}`);
+  // Seven codes inside the fixture's term range, so "All terms" plots all seven.
+  const terms = ["202610", "202620", "202630", "202640", "202650", "202660", "202710"];
+  await page.route("**/api/analytics/delivery-mode", (route) => route.fulfill({
+    json: { points: terms.flatMap((term) => categories.map((facetValue, index) => ({ term, facetValue, enrollment: 0, sections: index + 1 }))) },
+  }));
+  await page.goto("/analytics?range=all");
+  const card = chartCard(page, "Delivery-mode shift");
+  const chart = card.getByRole("application");
+  await chart.scrollIntoViewIfNeeded();
+  const box = (await chart.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const header = card.locator(".recharts-tooltip-wrapper .font-medium").first();
+  const seen = new Set<string>();
+  for (let x = box.x + box.width * 0.15; x <= box.x + box.width * 0.85; x += 12) {
+    await page.mouse.move(x, y);
+    seen.add((await header.textContent().catch(() => "")) ?? "");
+  }
+  const scrubbed = await header.textContent();
+  // Arriving at the same point from outside the chart shows that point's term.
+  await page.mouse.move(0, 0);
+  await page.mouse.move(box.x + box.width * 0.85, y);
+  await expect(header).toBeVisible();
+  expect(scrubbed).toBe(await header.textContent());
+  // The sweep (15%–85% of the width) passes the middle five of the seven terms.
+  expect(seen.size).toBeGreaterThanOrEqual(5);
+});
+
+test("4.1.3: a failed chart request is announced as an error, not shown as No data", async ({ page }) => {
+  await page.route("**/api/analytics/university-trend?*", (route) => route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"offline"}' }));
+  await page.goto("/analytics?range=all");
+  const card = chartCard(page, "University enrollment trend");
+  await expect(card.getByRole("alert")).toHaveText("Couldn't load this chart. Try again later.");
+  await expect(card.getByText("No data.")).toHaveCount(0);
+  // The other charts are unaffected.
+  await expect(chartCard(page, "Delivery-mode shift").getByRole("application")).toBeVisible();
+});
+
+test("4.1.3: an empty chart says so in a status message", async ({ page }) => {
+  await page.route("**/api/analytics/delivery-mode", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"points":[]}' }));
+  await page.goto("/analytics?range=all");
+  await expect(chartCard(page, "Delivery-mode shift").getByRole("status")).toHaveText("No data.");
+});
+

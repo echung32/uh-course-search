@@ -52,7 +52,7 @@ export function MeetingHeatmap({ cells }: { cells: MeetingHeatCell[] }) {
   }, [cells]);
 
   if (cells.length === 0) {
-    return <p className="text-sm text-muted-foreground">No meeting data for this term.</p>;
+    return <p role="status" className="text-sm text-muted-foreground">No meeting data for this term.</p>;
   }
 
   const shades = [

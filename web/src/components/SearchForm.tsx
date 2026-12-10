@@ -70,7 +70,8 @@ const DISCRETE_DELAY_MS = 120;
 // Both are exact-match filters, so a partial value ("1", "11") can only ever
 // return nothing — and on a dynamic term would cost a live Banner call — so
 // auto-search waits until the value looks complete. Manual Search still sends
-// whatever was typed.
+// whatever course number was typed; a CRN that isn't five digits is rejected
+// with a field error instead (see handleSubmit).
 const COURSE_NUMBER_RE = /^\d{3,4}[A-Z]{0,2}$/i;
 const CRN_RE = /^\d{5}$/;
 

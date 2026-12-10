@@ -41,17 +41,30 @@ function decodeFacetLabels(points: FacetTrendPoint[]): FacetTrendPoint[] {
 }
 
 /** One chart card. */
-function Section({ title, description, children }: {
-  title: string; description: string; children: React.ReactNode;
+function Section({ title, description, failed = false, children }: {
+  title: string; description: string; failed?: boolean; children: React.ReactNode;
 }) {
   return (
     <section className="rounded-lg border bg-card p-4">
       <h3 className="text-base font-semibold">{title}</h3>
       <p className="mb-3 text-sm text-muted-foreground">{description}</p>
+      {/* Always mounted, so a failure that arrives later is announced (WCAG 4.1.3). */}
+      <div role="alert" className={failed ? "text-sm text-destructive" : "sr-only"}>
+        {failed && "Couldn't load this chart. Try again later."}
+      </div>
       {children}
     </section>
   );
 }
+
+/** Fetch JSON, treating a non-2xx response as a failure (not as an empty result). */
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+  return response.json() as Promise<T>;
+}
+
+type ChartKey = "trend" | "uni" | "delivery" | "heat";
 
 /**
  * A group of charts that share one filter bar. The bar sits in the group's
@@ -234,13 +247,17 @@ function AnalyticsAppInner({
   }, [courseOptions]);
   const [courseKey, setCourseKey] = React.useState(defaultCourseKey);
   const [trend, setTrend] = React.useState<CourseTrendPoint[]>([]);
+  // Which charts' last request failed: they show an error instead of "No data".
+  const [failed, setFailed] = React.useState<Partial<Record<ChartKey, boolean>>>({});
+  const setLoadFailed = React.useCallback((key: ChartKey, value: boolean) => {
+    setFailed((current) => (!!current[key] === value ? current : { ...current, [key]: value }));
+  }, []);
   React.useEffect(() => {
     if (!courseKey) return;
-    fetch(`/api/analytics/enrollment-trend?subjectCourse=${encodeURIComponent(courseKey)}`)
-      .then((r) => r.json())
-      .then((d) => setTrend(d.points ?? []))
-      .catch(() => setTrend([]));
-  }, [courseKey]);
+    getJson<{ points?: CourseTrendPoint[] }>(`/api/analytics/enrollment-trend?subjectCourse=${encodeURIComponent(courseKey)}`)
+      .then((d) => { setTrend(d.points ?? []); setLoadFailed("trend", false); })
+      .catch(() => { setTrend([]); setLoadFailed("trend", true); });
+  }, [courseKey, setLoadFailed]);
 
   // Per-campus selector for the enrollment chart. "" = All campuses (summed).
   // Shows every campus: those with data for this course on top (by enrollment),
@@ -277,11 +294,10 @@ function AnalyticsAppInner({
   const [facet, setFacet] = React.useState<"campus" | "college">("campus");
   const [uni, setUni] = React.useState<FacetTrendPoint[]>([]);
   React.useEffect(() => {
-    fetch(`/api/analytics/university-trend?facet=${facet}`)
-      .then((r) => r.json())
-      .then((d) => setUni(decodeFacetLabels(d.points ?? [])))
-      .catch(() => setUni([]));
-  }, [facet]);
+    getJson<{ points?: FacetTrendPoint[] }>(`/api/analytics/university-trend?facet=${facet}`)
+      .then((d) => { setUni(decodeFacetLabels(d.points ?? [])); setLoadFailed("uni", false); })
+      .catch(() => { setUni([]); setLoadFailed("uni", true); });
+  }, [facet, setLoadFailed]);
   const uniInRange = React.useMemo(
     () => uni.filter((p) => passesTerm(p.term)),
     [uni, passesTerm]
@@ -290,11 +306,10 @@ function AnalyticsAppInner({
   // ── Chart #5: delivery mode ──
   const [delivery, setDelivery] = React.useState<FacetTrendPoint[]>([]);
   React.useEffect(() => {
-    fetch(`/api/analytics/delivery-mode`)
-      .then((r) => r.json())
-      .then((d) => setDelivery(decodeFacetLabels(d.points ?? [])))
-      .catch(() => setDelivery([]));
-  }, []);
+    getJson<{ points?: FacetTrendPoint[] }>(`/api/analytics/delivery-mode`)
+      .then((d) => { setDelivery(decodeFacetLabels(d.points ?? [])); setLoadFailed("delivery", false); })
+      .catch(() => { setDelivery([]); setLoadFailed("delivery", true); });
+  }, [setLoadFailed]);
   const deliveryInRange = React.useMemo(
     () => delivery.filter((p) => passesTerm(p.term)),
     [delivery, passesTerm]
@@ -327,12 +342,11 @@ function AnalyticsAppInner({
     let stale = false;
     const params = new URLSearchParams({ term: snapshotTerm });
     if (q.campus) params.set("campus", q.campus);
-    fetch(`/api/analytics/meeting-heatmap?${params}`)
-      .then((r) => r.json())
-      .then((d) => { if (!stale) setHeat(d.cells ?? []); })
-      .catch(() => { if (!stale) setHeat([]); });
+    getJson<{ cells?: MeetingHeatCell[] }>(`/api/analytics/meeting-heatmap?${params}`)
+      .then((d) => { if (!stale) { setHeat(d.cells ?? []); setLoadFailed("heat", false); } })
+      .catch(() => { if (!stale) { setHeat([]); setLoadFailed("heat", true); } });
     return () => { stale = true; };
-  }, [snapshotTerm, q.campus]);
+  }, [snapshotTerm, q.campus, setLoadFailed]);
 
   return (
     <div className="space-y-8">
@@ -423,7 +437,7 @@ function AnalyticsAppInner({
           </>
         }
       >
-        <Section title="Course enrollment over time" description="Enrollment and capacity per term for one course, for one campus or summed across all.">
+        <Section failed={!!failed.trend} title="Course enrollment over time" description="Enrollment and capacity per term for one course, for one campus or summed across all.">
           <LocalControls>
             <div className="min-w-0 max-w-xs grow basis-48">
               <label htmlFor="enrollment-course" className="text-xs">Course<span className="sr-only"> for course enrollment</span></label>
@@ -449,20 +463,20 @@ function AnalyticsAppInner({
               />
             </div>
           </LocalControls>
-          <EnrollmentOverTime points={shownPoints} termLabel={chartTermLabel} />
+          {!failed.trend && <EnrollmentOverTime points={shownPoints} termLabel={chartTermLabel} />}
         </Section>
 
         {/* F-02: Point users to the text equivalent of the colored bands. */}
-        <Section title="University enrollment trend" description="Total enrollment per term, stacked by campus or college. Open the data table for values by term.">
+        <Section failed={!!failed.uni} title="University enrollment trend" description="Total enrollment per term, stacked by campus or college. Open the data table for values by term.">
           <LocalControls>
             <Button type="button" size="sm" variant={facet === "campus" ? "default" : "outline"} aria-pressed={facet === "campus"} onClick={() => setFacet("campus")}>By campus</Button>
             <Button type="button" size="sm" variant={facet === "college" ? "default" : "outline"} aria-pressed={facet === "college"} onClick={() => setFacet("college")}>By college</Button>
           </LocalControls>
-          <UniversityTrend points={uniInRange} rankPoints={uni} termLabel={chartTermLabel} />
+          {!failed.uni && <UniversityTrend points={uniInRange} rankPoints={uni} termLabel={chartTermLabel} />}
         </Section>
 
-        <Section title="Delivery-mode shift" description="Share of sections by schedule type over time. Open the data table for values by term.">
-          <DeliveryModeShift points={deliveryInRange} rankPoints={delivery} termLabel={chartTermLabel} />
+        <Section failed={!!failed.delivery} title="Delivery-mode shift" description="Share of sections by schedule type over time. Open the data table for values by term.">
+          {!failed.delivery && <DeliveryModeShift points={deliveryInRange} rankPoints={delivery} termLabel={chartTermLabel} />}
         </Section>
       </ControlGroup>
 
@@ -498,8 +512,8 @@ function AnalyticsAppInner({
           </div>
         }
       >
-        <Section title="When classes meet" description="Number of class meetings by day of week and start time for the selected term.">
-          <MeetingHeatmap cells={heat} />
+        <Section failed={!!failed.heat} title="When classes meet" description="Number of class meetings by day of week and start time for the selected term.">
+          {!failed.heat && <MeetingHeatmap cells={heat} />}
         </Section>
       </ControlGroup>
     </div>

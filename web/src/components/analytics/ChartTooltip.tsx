@@ -75,7 +75,18 @@ function ChartTooltipContent({
       const preferredLeft = anchorX + panelWidth <= viewportWidth - gutter
         ? anchorX : anchorX - panelWidth;
       const left = Math.max(gutter, Math.min(preferredLeft, viewportWidth - panelWidth - gutter));
-      const top = Math.max(gutter, Math.min(chartBounds.top + y - 8, innerHeight - panelHeight - gutter));
+      // Keep the card off the pointer's row (below it, else above it): it takes
+      // pointer events so it can be hovered (F-05), and a card under the pointer
+      // would swallow the mouse moves that scrub the chart from term to term.
+      // Moving down (or up) onto it stays on the same term. Only when it fits on
+      // neither side — a tall card on a short screen — does it overlap.
+      const gap = 14;
+      const pointerY = chartBounds.top + y;
+      const below = pointerY + gap;
+      const above = pointerY - gap - panelHeight;
+      const top = below + panelHeight <= innerHeight - gutter ? below
+        : above >= gutter ? above
+        : Math.max(gutter, Math.min(pointerY - 8, innerHeight - panelHeight - gutter));
       panel.style.left = `${left - chartBounds.left}px`;
       panel.style.top = `${top - chartBounds.top}px`;
     };

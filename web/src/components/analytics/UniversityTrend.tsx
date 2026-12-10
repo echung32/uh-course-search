@@ -43,7 +43,7 @@ export function UniversityTrend({
     [points, rankPoints]
   );
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">No data.</p>;
+    return <p role="status" className="text-sm text-muted-foreground">No data.</p>;
   }
   return (
     <div>
@@ -62,9 +62,13 @@ export function UniversityTrend({
               dataKey={k}
               name={k}
               stackId="1"
-              stroke={PALETTE[i % PALETTE.length]}
+              // Opaque fills keep every band 3:1 against the card (WCAG 1.4.11);
+              // neighbours can't all contrast with each other, so a line in the
+              // card colour separates them.
+              stroke="hsl(var(--card))"
+              strokeWidth={1.5}
               fill={PALETTE[i % PALETTE.length]}
-              fillOpacity={0.6}
+              fillOpacity={1}
             />
           ))}
         </AreaChart>

@@ -138,3 +138,14 @@ test("F-12: a failed campus request is announced separately from empty data", as
   await expect(canvas.getByText("No prerequisite data for this course.")).toBeVisible();
   await expect(canvas.getByRole("alert")).toBeEmpty();
 });
+
+test("4.1.3: an empty graph says so in a status message", async ({ page }) => {
+  await page.route("**/api/prereqs?*", async (route) => {
+    const response = await route.fetch();
+    const graph = await response.json();
+    await route.fulfill({ response, json: { ...graph, nodes: [], edges: [] } });
+  });
+  await page.goto(GRAPH_URL);
+  await expect(page.getByTestId("prereq-canvas").getByRole("status")).toHaveText("No prerequisite data for this course.");
+});
+

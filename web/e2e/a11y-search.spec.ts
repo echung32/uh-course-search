@@ -1,6 +1,7 @@
 // WCAG 2.1 AA fixes for the search page and shared components (docs/accessibility/audit.md F-13–F-20).
 import { expect, test, type Page } from "@playwright/test";
 import { THEMES, boundaryContrast, textContrast } from "./a11y-helpers";
+import { badgeVariants } from "../src/components/ui/badge";
 
 const RESULTS = "/?term=202710&courseNumber=311";
 
@@ -31,6 +32,18 @@ for (const colorScheme of THEMES) {
       });
       expect(await textContrast(page.locator("#inline-error"))).toBeGreaterThanOrEqual(4.5);
       expect(await textContrast(page.locator("#destructive-badge"))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test("F-13: the destructive badge keeps 4.5:1 while hovered", async ({ page }) => {
+      await page.goto("/mcp");
+      await page.evaluate((cls) => {
+        document.querySelector("main")!.insertAdjacentHTML("afterbegin", `<div id="closed-badge" class="${cls}">Closed</div>`);
+      }, badgeVariants({ variant: "destructive" }));
+      const badge = page.locator("#closed-badge");
+      expect(await textContrast(badge)).toBeGreaterThanOrEqual(4.5);
+      await badge.hover();
+      await page.waitForTimeout(250); // colour transition
+      expect(await textContrast(badge)).toBeGreaterThanOrEqual(4.5);
     });
 
     test("F-14: text input boundaries have at least 3:1 contrast", async ({ page }) => {
@@ -218,6 +231,25 @@ test.describe("announcements and input errors", () => {
     await expect(page.getByText("Enter a 5-digit CRN, e.g. 71843.")).toBeVisible();
     await expect(page.getByText("No results found")).toHaveCount(0);
     expect(crnRequests).toEqual([]);
+  });
+
+  test("F-20: going Back to a malformed-CRN link mid-search shows the field error, not a request error", async ({ page }) => {
+    await page.goto("/?term=202710&crn=abc");
+    const crn = page.getByLabel("CRN", { exact: true });
+    await expect(crn).toHaveAttribute("aria-invalid", "true");
+    await page.route("**/api/search?**", async (route) => {
+      await new Promise((r) => setTimeout(r, 2000));
+      await route.continue().catch(() => {});
+    });
+    await crn.fill("");
+    await page.getByLabel("Course Number").fill("311");
+    await page.getByLabel("Course Number").press("Enter");
+    await expect(page).toHaveURL(/courseNumber=311/);
+    await page.goBack(); // the 311 search is still in flight
+    await expect(page).toHaveURL(/crn=abc/);
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("alert").filter({ hasText: /abort/i })).toHaveCount(0);
+    await expect(page.getByRole("status")).not.toHaveText("Searching…");
   });
 
   test("X-14: a focused field is not hidden under the sticky header", async ({ page }) => {
