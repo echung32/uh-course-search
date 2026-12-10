@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { THEMES, textContrast } from "./a11y-helpers";
+import { THEMES, contrastRatio, textContrast } from "./a11y-helpers";
+import { DELIVERY_PALETTE, TREND_PALETTE } from "../src/components/analytics/palette";
 
 const TREND_HEADINGS = [
   "Course enrollment over time",
@@ -53,6 +54,23 @@ test("F-01: each trend chart has a data table with its plotted values", async ({
 for (const colorScheme of THEMES) {
   test.describe(colorScheme, () => {
     test.use({ colorScheme });
+
+    test("F-02: every series colour has at least 3:1 against the chart background", async ({ page }) => {
+      await page.goto("/analytics?range=all");
+      const chart = page.getByRole("application", { name: "University enrollment trend" });
+      await expect(chart).toBeVisible();
+      // The first opaque background behind the plot (the page background today).
+      const background = await chart.evaluate((el) => {
+        for (let e: Element | null = el; e; e = e.parentElement) {
+          const c = getComputedStyle(e).backgroundColor;
+          if (c !== "rgba(0, 0, 0, 0)" && c !== "transparent") return c;
+        }
+        return getComputedStyle(document.documentElement).backgroundColor;
+      });
+      for (const colour of new Set([...TREND_PALETTE, ...DELIVERY_PALETTE])) {
+        expect(await contrastRatio(page, colour, background), `${colour} on ${background}`).toBeGreaterThanOrEqual(3);
+      }
+    });
 
     test("F-03: chart ticks and legend labels meet minimum text contrast", async ({ page }) => {
       await page.goto("/analytics?range=all");

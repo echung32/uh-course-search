@@ -13,16 +13,13 @@ import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
 import { ChartDataTable } from "./ChartDataTable";
 import { pivotByTerm, topNByTotal, type FacetTrendPoint } from "./pivot";
+import { TREND_PALETTE } from "./palette";
 
 export type { FacetTrendPoint };
 
 const CHART_TITLE = "University enrollment trend";
 
-const PALETTE = [
-  "#2563eb", "#16a34a", "#dc2626", "#d97706", "#7c3aed",
-  "#0891b2", "#db2777", "#65a30d", "#9333ea", "#0d9488",
-  "#ca8a04", "#0ea5e9", "#e11d48", "#4f46e5", "#84cc16",
-];
+const PALETTE = TREND_PALETTE;
 // Cap the stacked series so a high-cardinality facet (52 colleges, 23 campuses)
 // stays legible: keep the biggest N, fold the rest into "Other".
 const MAX_SERIES = PALETTE.length - 1;

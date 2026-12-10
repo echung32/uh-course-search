@@ -13,9 +13,10 @@ import { pivotByTerm, toPercent, type FacetTrendPoint } from "./pivot";
 import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
 import { ChartDataTable } from "./ChartDataTable";
+import { DELIVERY_PALETTE } from "./palette";
 
 const CHART_TITLE = "Delivery-mode shift";
-const PALETTE = ["#2563eb", "#16a34a", "#d97706", "#7c3aed", "#dc2626", "#0891b2"];
+const PALETTE = DELIVERY_PALETTE;
 const formatPercent = (value: number) => `${value.toFixed(1)}%`;
 
 export function DeliveryModeShift({

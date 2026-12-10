@@ -14,7 +14,7 @@ export function ChartLegend({
   palette,
 }: {
   keys: string[];
-  palette: string[];
+  palette: readonly string[];
 }) {
   return (
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-2">
