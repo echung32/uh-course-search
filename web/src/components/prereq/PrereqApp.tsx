@@ -168,6 +168,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
   const canvas = useRef<HTMLDivElement>(null);
   const keyboardRoot = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   // Wall-clock ms for the most recent /api/prereqs fetch, shown beside the legend.
   const [loadMs, setLoadMs] = useState<number | null>(null);
 
@@ -184,9 +185,11 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
   }, []);
 
   useEffect(() => {
+    setLoadError(false);
+    setLoadMs(null);
     if (!course || !campus) {
       setGraph(null);
-      setLoadMs(null);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -194,12 +197,23 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
     const params = new URLSearchParams({ course, campus, direction, depth: String(depth) });
     const controller = new AbortController();
     fetch(`/api/prereqs?${params}`, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((g: PrereqSubgraph | null) => { if (!controller.signal.aborted) setGraph(g); })
-      .catch(() => { if (!controller.signal.aborted) setGraph(null); })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Prerequisite graph request returned ${response.status}`);
+        return response.json();
+      })
+      .then((result: PrereqSubgraph) => {
+        if (controller.signal.aborted) return;
+        setGraph(result);
+        setLoadMs(performance.now() - start);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        keyboardRoot.current = null;
+        setGraph(null);
+        setLoadError(true);
+      })
       .finally(() => {
         if (controller.signal.aborted) return;
-        setLoadMs(performance.now() - start);
         setLoading(false);
       });
     return () => controller.abort();
@@ -357,6 +371,10 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
           setQ({ course: id });
         }}
       >
+        {/* F-12: Keep the live region mounted before the request can fail. */}
+        <div role="alert" className={loadError ? "flex h-full items-center justify-center px-4 text-center text-sm" : "sr-only"}>
+          {loadError && "Couldn't load the prerequisite graph. Try again later."}
+        </div>
         {loading ? (
           <GraphSkeleton />
         ) : graph && graph.nodes.length > 0 ? (
@@ -390,7 +408,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
             <Background />
             <Controls showInteractive={false} />
           </ReactFlow>
-        ) : (
+        ) : !loadError && (
           <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
             {course ? "No prerequisite data for this course." : "Select a course to explore its prerequisites."}
           </div>

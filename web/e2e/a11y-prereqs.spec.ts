@@ -94,3 +94,30 @@ test("F-11: a long title fits on keyboard focus and hover", async ({ page }) => 
   await node.hover();
   await expect.poll(clipped).toBeFalsy();
 });
+
+test("F-12: a failed campus request is announced separately from empty data", async ({ page }) => {
+  await page.goto(GRAPH_URL);
+  const canvas = page.getByTestId("prereq-canvas");
+  await expect(canvas.getByRole("button", { name: /^ICS 311/ })).toBeVisible();
+  const campus = page.getByRole("combobox", { name: "Campus", exact: true });
+  let status = 503;
+  await page.route("**/api/prereqs?*", (route) => route.fulfill({
+    status,
+    json: status === 503
+      ? { error: "Unavailable" }
+      : { term: "202710", roots: [], nodes: [], edges: [], ast: null },
+  }));
+
+  await campus.press("Enter");
+  await page.getByRole("option", { name: "University of Hawaii at Hilo" }).click();
+  await expect(canvas.getByRole("alert")).toHaveText("Couldn't load the prerequisite graph. Try again later.");
+  await expect(canvas.getByText("No prerequisite data for this course.")).toHaveCount(0);
+  await expect(page.getByText(/loaded in \d+ ms/)).toHaveCount(0);
+  await expect(campus).toBeFocused();
+
+  status = 200;
+  await campus.press("Enter");
+  await page.getByRole("option", { name: "University of Hawaii at Manoa" }).click();
+  await expect(canvas.getByText("No prerequisite data for this course.")).toBeVisible();
+  await expect(canvas.getByRole("alert")).toBeEmpty();
+});
