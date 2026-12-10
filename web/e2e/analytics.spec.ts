@@ -282,7 +282,12 @@ test("the To term dropdown lists the newest term first", async ({ page }) => {
   // Open the "To" picker (its trigger shows the "Latest" placeholder).
   await page.getByRole("combobox").filter({ hasText: "Latest" }).click();
   // Row 0 is the "Latest (…)" clear entry; the first real term option is newest.
-  await expect(page.getByRole("option").nth(1)).toHaveText("Fall 2026");
+  // The chromium-only ingest spec computes rollups for the 202750 "Analytics
+  // Fixture" term, which then sorts first in the later browser projects — skip
+  // it so this test doesn't depend on whether that spec has run.
+  await expect(page.getByRole("option").nth(1)).toBeVisible();
+  const terms = (await page.getByRole("option").allTextContents()).slice(1).filter((t) => t !== "Analytics Fixture");
+  expect(terms[0]).toBe("Fall 2026");
 });
 
 test("nav: header links between Search and Analytics", async ({ page }) => {
