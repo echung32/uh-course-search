@@ -134,6 +134,8 @@ export function SearchForm({
   const [department, setDepartment] = useState(initialValues.department);
   const [openOnly, setOpenOnly] = useState(initialValues.openOnly);
   const [crn, setCrn] = useState(initialValues.crn);
+  // Set when Search is pressed with a CRN that isn't five digits; cleared on edit.
+  const [crnError, setCrnError] = useState(false);
   const [attributes, setAttributes] = useState<string[]>(initialValues.attributes);
   const [attributeOptions, setAttributeOptions] = useState<AutocompleteItem[]>([]);
   const [attributesLoading, setAttributesLoading] = useState(false);
@@ -329,6 +331,12 @@ export function SearchForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!term) return;
+    // A malformed CRN would only come back as "No results" — say what's wrong
+    // on the field instead (WCAG 3.3.1, 3.3.3).
+    if (draft.crn && !CRN_RE.test(draft.crn)) {
+      setCrnError(true);
+      return;
+    }
     commit(draft);
   }
 
@@ -391,11 +399,21 @@ export function SearchForm({
             inputMode="numeric"
             placeholder="e.g. 71843"
             value={crn}
-            onChange={(e) => debounced(setCrn)(e.target.value)}
+            onChange={(e) => {
+              setCrnError(false);
+              debounced(setCrn)(e.target.value);
+            }}
             maxLength={10}
+            aria-invalid={crnError || undefined}
+            aria-describedby={[crnError && "crn-error", crnMode && "crn-hint"].filter(Boolean).join(" ") || undefined}
           />
+          {crnError && (
+            <p id="crn-error" className="text-xs text-destructive">
+              Enter a 5-digit CRN, e.g. 71843.
+            </p>
+          )}
           {crnMode && (
-            <p className="text-xs text-muted-foreground">
+            <p id="crn-hint" className="text-xs text-muted-foreground">
               Looks up one section in the selected term; other filters are ignored.
             </p>
           )}

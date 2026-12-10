@@ -107,3 +107,67 @@ test.describe("results table structure", () => {
     await expect(page.getByRole("columnheader", { name: "Details" })).toHaveCount(1);
   });
 });
+
+test.describe("announcements and input errors", () => {
+  test("F-18: the results status says Searching… while a search runs", async ({ page }) => {
+    await page.goto(RESULTS);
+    await waitForResults(page);
+    await page.route("**/api/search?**", async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.getByLabel("Course Number").fill("211");
+    await page.getByLabel("Course Number").press("Enter");
+    await expect(page.getByRole("status")).toHaveText("Searching…");
+    await waitForResults(page);
+  });
+
+  test("F-19: a coverage load failure is announced as an alert", async ({ page }) => {
+    await page.route("**/api/coverage?**", (route) => route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"Coverage unavailable"}' }));
+    await page.goto("/?term=202710&subject=ICS");
+    await waitForResults(page);
+    await page.getByRole("button", { name: "Freshness" }).click();
+    await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+  });
+
+  test("F-20: a malformed CRN is flagged on the field and not searched", async ({ page }) => {
+    await page.goto(RESULTS);
+    await waitForResults(page);
+    const crnRequests: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/search") && r.url().includes("crn=")) crnRequests.push(r.url());
+    });
+    const crn = page.getByLabel("CRN", { exact: true });
+    await crn.fill("abc");
+    await crn.press("Enter");
+    await expect(crn).toHaveAttribute("aria-invalid", "true");
+    await expect(crn).toHaveAccessibleDescription(/Enter a 5-digit CRN/);
+    await expect(page.getByText("Enter a 5-digit CRN, e.g. 71843.")).toBeVisible();
+    expect(crnRequests).toEqual([]);
+    // Fixing the value clears the error.
+    await crn.fill("10005");
+    await expect(crn).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Enter a 5-digit CRN, e.g. 71843.")).toHaveCount(0);
+  });
+
+  test("X-14: a focused field is not hidden under the sticky header", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(RESULTS);
+    await waitForResults(page);
+    // Park the CRN field just below the header with Course Number scrolled up
+    // behind it, then Shift+Tab back: sequential focus scrolls to the nearest
+    // edge, i.e. the top of the viewport, where the sticky header sits.
+    const headerHeight = await page.locator("body > header").evaluate((h) => h.getBoundingClientRect().height);
+    await page.getByLabel("CRN", { exact: true }).evaluate((el, top) => {
+      window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - top - 4);
+      (el as HTMLElement).focus({ preventScroll: true });
+    }, headerHeight);
+    for (let i = 0; i < 5 && !(await page.getByLabel("Course Number").evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press("Shift+Tab");
+    }
+    await expect(page.getByLabel("Course Number")).toBeFocused();
+    const headerBottom = await page.locator("body > header").evaluate((h) => h.getBoundingClientRect().bottom);
+    const fieldTop = await page.getByLabel("Course Number").evaluate((el) => el.getBoundingClientRect().top);
+    expect(fieldTop).toBeGreaterThanOrEqual(headerBottom);
+  });
+});

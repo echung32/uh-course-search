@@ -249,7 +249,10 @@ export function ResultsTable({
           shift). Hidden entirely only when there is nothing to show. */}
       <div className={results || isLoading ? "flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between" : "sr-only"}>
           <span>
-            <span role="status" aria-atomic="true">{results && !isLoading ? summary : ""}</span>
+            <span role="status" aria-atomic="true">
+              {/* Announce a running search (WCAG 4.1.3) without changing what's on screen. */}
+              {isLoading ? <span className="sr-only">Searching…</span> : results ? summary : ""}
+            </span>
             {!results && isLoading && <Skeleton aria-hidden="true" className="inline-block h-4 w-56 align-middle" />}
             {totalCount > 0 && results?.coverage && searchParams && (
               <>

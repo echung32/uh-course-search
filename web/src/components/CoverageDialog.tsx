@@ -269,7 +269,7 @@ export function CoverageDialog({ params, summary }: CoverageDialogProps) {
             <Skeleton className="h-24 w-full" />
           </div>
         )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {detail && !loading && detail.totalCount > 0 && (
           isBackfill ? <BackfillBody detail={detail} /> : <PageCacheBody detail={detail} />
         )}

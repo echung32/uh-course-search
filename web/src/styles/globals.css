@@ -103,6 +103,8 @@
      layout narrows sideways at that moment (classic, non-overlay scrollbars). */
   html {
     scrollbar-gutter: stable;
+    /* Keep keyboard-focused fields clear of the sticky site header (min-h-14; WebKit stops ~11px short of the padding). */
+    scroll-padding-top: 5rem;
   }
 }
 
