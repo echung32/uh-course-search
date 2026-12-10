@@ -254,14 +254,16 @@ function SearchAppInner({ terms }: SearchAppProps) {
     if (!q.term) return;
     // A malformed CRN (e.g. a hand-edited link) would only come back as "No
     // results"; the form flags it on the field instead, so don't look it up.
-    if (q.crn && !isWellFormedCrn(q.crn)) {
+    // A whitespace-only CRN is no CRN (the form shows it as empty).
+    const crn = q.crn.trim();
+    if (crn && !isWellFormedCrn(crn)) {
       inflight.current?.abort();
       setResults(null);
       setError(null);
       setIsLoading(false);
       return;
     }
-    runSearch(q);
+    runSearch({ ...q, crn });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     q.term,

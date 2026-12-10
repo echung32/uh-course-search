@@ -22,6 +22,7 @@ import {
   type Edge,
   type NodeProps,
   type ColorMode,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./prereq.css";
@@ -167,6 +168,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
   const [graph, setGraph] = useState<PrereqSubgraph | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const keyboardRoot = useRef<string | null>(null);
+  const flow = useRef<ReactFlowInstance | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   // Wall-clock ms for the most recent /api/prereqs fetch, shown beside the legend.
@@ -359,6 +361,20 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
             setNodes((current) => current.map((node) => node.id === id ? { ...node, position } : node));
             const direction = event.key.slice("Arrow".length).toLowerCase();
             setMoveAnnouncement(`${focusedNode.data.code} moved ${direction} ${step} pixels. Position ${Math.round(position.x)}, ${Math.round(position.y)}.`);
+            // Keep the focused node (and its focus ring) on screen: once it has
+            // been re-drawn, pan the view by however far it left the canvas.
+            requestAnimationFrame(() => {
+              const frame = canvas.current?.getBoundingClientRect();
+              const moved = canvas.current?.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+              const instance = flow.current;
+              if (!frame || !moved || !instance) return;
+              const margin = 12; // room for the 2px outline at its 3px offset
+              const shiftX = Math.max(0, frame.left + margin - moved.left) - Math.max(0, moved.right - (frame.right - margin));
+              const shiftY = Math.max(0, frame.top + margin - moved.top) - Math.max(0, moved.bottom - (frame.bottom - margin));
+              if (shiftX === 0 && shiftY === 0) return;
+              const view = instance.getViewport();
+              instance.setViewport({ x: view.x + shiftX, y: view.y + shiftY, zoom: view.zoom });
+            });
             return;
           }
 
@@ -389,6 +405,7 @@ function PrereqExplorer({ campuses, courses }: PrereqAppProps) {
             onNodeClick={onNodeClick}
             nodesConnectable={false}
             edgesFocusable={false}
+            onInit={(instance) => { flow.current = instance; }}
             ariaLabelConfig={GRAPH_ARIA_LABELS}
             fitView
             fitViewOptions={{ padding: 0.2 }}

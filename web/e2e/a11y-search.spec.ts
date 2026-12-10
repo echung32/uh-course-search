@@ -186,6 +186,26 @@ test.describe("announcements and input errors", () => {
     await expect(page.getByText("Enter a 5-digit CRN, e.g. 71843.")).toBeInViewport();
   });
 
+  test("F-20: the CRN error is an alert and is scrolled into view on a short screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 400 });
+    await page.goto(RESULTS);
+    await waitForResults(page);
+    const crn = page.getByLabel("CRN", { exact: true });
+    await crn.fill("abc");
+    // Park the field at the bottom edge, so anything rendered under it is off screen.
+    await crn.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await crn.press("Enter");
+    const error = page.locator("#crn-error");
+    await expect(error).toHaveAttribute("role", "alert");
+    await expect(error).toBeInViewport({ ratio: 1 });
+  });
+
+  test("F-20: a whitespace-only CRN in a link is treated as no CRN", async ({ page }) => {
+    await page.goto("/?term=202710&subject=ICS&crn=%20%20");
+    await waitForResults(page);
+    await expect(page.getByLabel("CRN", { exact: true })).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   test("F-20: a malformed CRN in a shared link is flagged, not searched", async ({ page }) => {
     const crnRequests: string[] = [];
     page.on("request", (r) => {

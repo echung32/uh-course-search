@@ -79,6 +79,23 @@ test("F-10: move a node with the arrows and re-center with Enter", async ({ page
   await expect(node).toBeFocused();
 });
 
+test("F-10: a node moved by keyboard stays inside the visible canvas", async ({ page }) => {
+  await page.goto(GRAPH_URL);
+  const node = page.getByRole("button", { name: /^ICS 311/ });
+  await expect(node).toBeVisible();
+  await node.focus();
+  // Far enough to leave the 620px-tall, page-wide canvas in either direction.
+  for (let i = 0; i < 40; i++) await page.keyboard.press("Shift+ArrowRight");
+  for (let i = 0; i < 20; i++) await page.keyboard.press("Shift+ArrowDown");
+  await expect(node).toBeFocused();
+  const inside = () => node.evaluate((el) => {
+    const n = el.getBoundingClientRect();
+    const c = el.closest('[data-testid="prereq-canvas"]')!.getBoundingClientRect();
+    return n.left >= c.left && n.right <= c.right && n.top >= c.top && n.bottom <= c.bottom;
+  });
+  await expect.poll(inside).toBe(true);
+});
+
 test("F-11: a long title fits on keyboard focus and hover", async ({ page }) => {
   await useLongUnavailableTitle(page);
   await page.goto(GRAPH_URL);

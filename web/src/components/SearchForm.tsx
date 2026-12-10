@@ -143,6 +143,16 @@ export function SearchForm({
   // Also set on mount for a shared link whose CRN is malformed (SearchApp skips that lookup).
   const [crnError, setCrnError] = useState(() => !!initialValues.crn.trim() && !isWellFormedCrn(initialValues.crn));
   const crnInput = useRef<HTMLInputElement>(null);
+  const crnErrorText = useRef<HTMLParagraphElement>(null);
+  // Bumped on each rejected submit. The effect runs after the error has
+  // rendered, so the field is focused with its description already in place
+  // and the message itself is brought on screen (it sits below the field).
+  const [crnRejections, setCrnRejections] = useState(0);
+  useEffect(() => {
+    if (crnRejections === 0) return;
+    crnInput.current?.focus();
+    crnErrorText.current?.scrollIntoView({ block: "nearest" });
+  }, [crnRejections]);
   const [attributes, setAttributes] = useState<string[]>(initialValues.attributes);
   const [attributeOptions, setAttributeOptions] = useState<AutocompleteItem[]>([]);
   const [attributesLoading, setAttributesLoading] = useState(false);
@@ -342,9 +352,7 @@ export function SearchForm({
     // on the field instead (WCAG 3.3.1, 3.3.3).
     if (draft.crn && !isWellFormedCrn(draft.crn)) {
       setCrnError(true);
-      // Take the user to the field: focusing it scrolls it into view and reads
-      // the error (its aria-describedby), even when Search was pressed.
-      crnInput.current?.focus();
+      setCrnRejections((n) => n + 1);
       return;
     }
     commit(draft);
@@ -419,7 +427,7 @@ export function SearchForm({
             aria-describedby={[crnError && "crn-error", crnMode && "crn-hint"].filter(Boolean).join(" ") || undefined}
           />
           {crnError && (
-            <p id="crn-error" className="text-xs text-destructive">
+            <p id="crn-error" ref={crnErrorText} role="alert" className="text-xs text-destructive">
               Enter a 5-digit CRN, e.g. 71843.
             </p>
           )}
