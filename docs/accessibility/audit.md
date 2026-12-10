@@ -258,7 +258,7 @@ finding was re-run by Claude during the merge.
 
 ## Post-fix re-audit
 
-**Date:** 2026-12-10 · **Build:** product code at `3a0ac26` (branch
+**Date:** 2026-12-10 · **Build:** product code at `ce08366` (branch
 `a11y/wcag-21-aa`), production build over the same copy of the production
 database as the audit (term 202730).
 
@@ -266,8 +266,9 @@ database as the audit (term 202730).
 
 - All **20 findings are fixed**, and the **17 criteria that failed now pass**.
   No WCAG 2.1 Level A or AA failure is known in the app.
-- Cross-review, the post-fix spot-check and the re-audit found **8 further
-  problems in the fixes themselves** (5 graded Important); all are fixed too
+- Cross-review, the post-fix spot-check and an independent final review found
+  **13 further problems** — in the fixes themselves, or in claims this
+  re-audit first made about them — 8 graded Important; all are fixed too
   (table below).
 - What this does **not** establish: nobody listened to a screen reader, used
   voice control or a magnifier, or tested with disabled users. Names, roles,
@@ -295,12 +296,20 @@ database as the audit (term 202730).
   assistive technology; each button inside has its own name).
 - **Computed-colour contrast probe** over all six page states in both themes:
   **0 text or chart marks below threshold** (pre-fix: 118, all on the
-  analytics and prerequisites pages).
+  analytics and prerequisites pages). The probe judges a stacked band by its
+  rendered fill (colour × opacity); an earlier version read only the outline
+  colour, which is how the F-02 fills were first passed wrongly (see below).
 - **Independent spot-check:** Codex re-tested all 22 of its original findings
   on the fixed build with real data: 20 fixed, and the two it still
   reproduces (X-15, X-19) are the ones dropped above as not being WCAG 2.1
   failures. It then re-tested the three new problems it had raised against
   `3a0ac26`: all fixed.
+- **Independent final review:** a fresh reviewer (Claude, no part in the
+  work) read the whole branch diff against the spec, this audit and the
+  conformance report. Its three Important findings were fixed in `ce08366`,
+  each with a test seen failing first, and re-checked on real data by Claude
+  (sweep, contrast probe, pointer scrub across a chart). Codex did not
+  re-check that last commit.
 - **Raw reports:** `raw/review-of-claude-by-codex.md` (cross-review) and
   `raw/spotcheck-codex.md` (spot-check and re-check).
 
@@ -309,10 +318,10 @@ database as the audit (term 202730).
 | ID | Status | What changed | Evidence on the fixed build |
 |---|---|---|---|
 | F-01 | fixed | Each trend chart has an accessible name and a "Show data table" disclosure built from the plotted series; values are announced while exploring by keyboard. | Table cell = API value (Fall 2024 Mānoa enrollment 75,272 in both); arrow keys expose term + values in a status region. |
-| F-02 | fixed | Capacity line dashed, Enrolled solid (plot and legend); three too-light series colours darkened; data tables name every stacked series. | Every palette colour ≥ 3.09:1 (light) / 3.18:1 (dark) against the chart background (was 1.98–2.94:1). |
+| F-02 | fixed | Capacity line dashed, Enrolled solid (plot and legend); stacked bands drawn opaque with a background-coloured line between them; three too-light series colours darkened; data tables name every stacked series. | Rendered band fills on real data: lowest 3.09:1 light / 3.18:1 dark (university trend), 3.19:1 / 3.51:1 (delivery mode) against the chart background (was 1.83–2.92:1 as rendered, by the final review's calculation). Neighbouring bands are not all 3:1 against each other; the separator line, legend, tooltip and data table tell them apart. |
 | F-03 | fixed | Axis ticks and legend labels use theme text colours. | Ticks 4.76:1 light, 7.80:1 dark; legend labels 20.01:1 / 19.12:1. |
 | F-04 | fixed | Heatmap zero cells use the foreground colour. | 18.26:1 light, 13.98:1 dark (was 4.34:1). |
-| F-05 | fixed | Chart tooltips stay put while the pointer is on them; Esc dismisses. | Pointer moved onto the tooltip: same values, pointer hits the tooltip. |
+| F-05 | fixed | Chart tooltips stay put while the pointer is on them; Esc dismisses. The tooltip sits just below (or above) the pointer rather than under it. | Pointer moved onto the tooltip: same values, pointer hits the tooltip. Sweeping the pointer across the real-data chart showed each of the 8 terms it passed (before: stuck on the first). |
 | F-06 | fixed | Tooltip is positioned inside the viewport; the clipping `overflow-hidden` is gone; dense tooltips use columns. | All 22 delivery-mode rows visible at 320×640, 640×400 @2x, 320×400 @2x, with text spacing, and at 200% text size. |
 | F-07 | fixed | Edges are not tab stops; course nodes get a 2 px outline at a 3 px offset. | Tab from Depth lands on the root course; 0 focusable edges; outline 20.01:1 light, 12.41:1 dark. |
 | F-08 | fixed | Not-offered nodes are no longer dimmed (dashed border kept); label uses the muted text colour at full strength. | 4.76:1 light, 7.80:1 dark (was 1.91 / 2.54:1). |
@@ -340,10 +349,16 @@ database as the audit (term 202730).
 | Codex, spot-check | CRN error could render below a short viewport, and was not a live region when focus was already in the field. | The message is an alert and is scrolled into view. |
 | Codex, spot-check | A node moved by keyboard could leave the canvas with its focus ring (2.4.7). | The view pans to keep it visible. |
 | Codex, spot-check (minor) | A whitespace-only CRN in a link showed nothing. | Treated as no CRN. |
-| Claude, re-audit | F-02's "fills under 3:1" was three palette colours, not opacity — still failing after the first fix. | Colours replaced; a test pins every palette colour in both themes. |
+| Claude, re-audit | Three F-02 palette colours were under 3:1 even at full strength. | Colours replaced; a test pins every palette colour in both themes. |
+| Final review | F-02 was then reported fixed on the palette colours alone, but the bands were drawn at 60–70% opacity: as rendered, every university-trend band was still under 3:1. | Bands are opaque with separator lines; a test measures the computed fill, and the probe was corrected. |
+| Final review | The hoverable chart tooltip (F-05) sat under the pointer and swallowed mouse movement: sweeping across a chart stuck on one term. A regression for mouse users. | Tooltip placed clear of the pointer's row; a test sweeps across a dense chart. |
+| Final review | On the analytics page a failed request showed "No data" — the same defect as F-12 — and empty-result messages there and on the graph were not status messages (4.1.3). | A failed chart shows and announces "Couldn't load this chart. Try again later."; empty messages are status messages. |
+| Final review (minor) | The "Closed" badge fell to 4.4:1 while hovered. | Hover tint raised; test covers both themes. |
+| Final review (minor) | Going Back to a link with a malformed CRN while a search was running showed the cancelled request as an error. | The cancelled request is ignored. |
 
 Claude's review of Codex's fixes found nothing that needed fixing (one
-naming nit, below).
+naming nit, below) — and so missed the tooltip regression the final review
+caught.
 
 ### Criteria
 
@@ -365,6 +380,15 @@ unchanged (pass or not applicable).
   party; the buttons are named).
 - The F-16 header test checks column geometry rather than the programmatic
   header association.
+- Course Number is not validated on submit: a value that can't match (e.g.
+  "ICS 311" with the subject typed in) searches and says "No results found".
+  No error is detected, so 3.3.1 is not engaged, but the CRN field's
+  treatment (F-20) would be friendlier.
+- In the prerequisite graph, arrow keys on a focused course move it at once,
+  so they don't scroll the page while a node has focus (Tab away, or use
+  Page Up/Down).
+- Resting the mouse on a chart can show the browser's own tooltip with the
+  chart's name next to the chart tooltip.
 
 ### Two-agent notes (fix phase)
 
@@ -372,11 +396,16 @@ unchanged (pass or not applicable).
   worktree; Claude fixed F-13–F-20 (search, shared components, theme tokens)
   and wrote the shared test helpers and the axe gate. No file was edited by
   both until after the merge.
-- **Review paid for itself in one direction:** Codex's review and spot-check
-  of Claude's work found five Important problems; Claude's review of Codex's
-  work found none. Both of Codex's sharpest catches were "the fix works on
-  the path the test takes" — a different list component, a different way of
+- **Review paid for itself, unevenly:** Codex's review and spot-check of
+  Claude's work found five Important problems; Claude's review of Codex's
+  work found none. Codex's sharpest catches were "the fix works on the path
+  the test takes" — a different list component, a different way of
   submitting the form, a link instead of typing.
+- **A third, fresh reviewer still found three more:** a mouse regression in
+  Codex's tooltip that Claude's review had passed, a gap neither agent had
+  looked for (analytics load failures), and a claim by Claude that rested on
+  a probe measuring the wrong thing. Two agents checking each other's fixes
+  did not replace a reviewer with no stake in either.
 - **Sandbox friction:** Codex's sandbox could not write the repository's
   shared git metadata, so it handed over its commits as a verified git
   bundle; it needed wrangler's config directory redirected into its worktree

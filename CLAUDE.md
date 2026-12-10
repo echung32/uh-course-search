@@ -94,6 +94,8 @@ E2E tests live in `web/e2e/` and run the **full Astro SSR build** (`build` + `pr
 
 Tests use the production build (not `dev`) to keep the Astro dev toolbar out of the DOM.
 
+**Accessibility (WCAG 2.1 AA).** The audit, post-fix re-audit and conformance report live in `docs/accessibility/` (`audit.md`, `acr.md`). `e2e/axe.spec.ts` (chromium only) runs axe-core over 10 pages/states × light/dark × desktop/phone and fails on any WCAG 2.1 A/AA violation; `e2e/a11y-{search,analytics,prereqs}.spec.ts` pin each audit finding (F-ids) with measured contrast, focus, announcement and reflow checks via `e2e/a11y-helpers.ts` (`contrastRatio`, `textContrast`, `boundaryContrast`, `focusIndicator` — computed colours, both themes). When changing a colour token, a chart colour, a focus style or a status/error message, run those specs; `yarn tsx scripts/a11y-sweep.ts --base <url> --out <dir>` repeats the axe sweep against any running build. The e2e stack's ports come from `e2e/ports.ts` (`E2E_*_PORT` overrides, so two checkouts can run the suite at once).
+
 ### Python discovery tools (uv, run from repo root)
 ```bash
 uv run python discovery/<name>.py
