@@ -1,73 +1,148 @@
 "use client";
 
-import * as React from "react";
-
-/**
- * Theme-aware Recharts tooltip. The built-in <Tooltip> renders a hard-coded
- * white card, so in dark mode the (also-themed) text is white-on-white and
- * invisible. Rendering our own card with `bg-popover`/`text-popover-foreground`
- * tracks the active theme. Pass it via <Tooltip content={<ChartTooltip … />} />;
- * Recharts injects `active`/`payload`/`label` onto the cloned element.
- */
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Tooltip } from "recharts";
+import { cn } from "@/lib/utils";
 import { tooltipRows, tooltipTotal, type TooltipPayloadItem } from "./tooltipRows";
 
-export function ChartTooltip({
+interface ChartTooltipProps {
+  labelFormatter: (label: string) => string;
+  valueFormatter?: (value: number) => string;
+  sortByValue?: boolean;
+  hideZero?: boolean;
+  showTotal?: boolean;
+}
+
+interface TooltipContentProps extends ChartTooltipProps {
+  active?: boolean;
+  payload?: TooltipPayloadItem[];
+  label?: string | number;
+  coordinate?: { x: number; y: number };
+}
+
+function ChartTooltipContent({
   active,
   payload,
   label,
+  coordinate,
   labelFormatter,
   valueFormatter,
   sortByValue,
   hideZero,
   showTotal,
-}: {
-  active?: boolean;
-  payload?: TooltipPayloadItem[];
-  label?: string | number;
-  /** Formats the header (e.g. a term code → "Fall 2025"). */
-  labelFormatter?: (label: string) => string;
-  /** Formats each row's value (e.g. n → "42.0%"). */
-  valueFormatter?: (value: number, name: string) => string;
-  /** Stacked charts: list series largest-first. */
-  sortByValue?: boolean;
-  /** Stacked charts: drop series that are 0 at this point. */
-  hideZero?: boolean;
-  /** Append a Total row (only where the values add up to something meaningful). */
-  showTotal?: boolean;
-}) {
-  if (!active || !payload || payload.length === 0) return null;
-  const header = labelFormatter ? labelFormatter(String(label)) : String(label);
-  const rows = tooltipRows(payload, { sortByValue, hideZero });
-  const fmt = (v: number, name: string) =>
-    valueFormatter ? valueFormatter(v, name) : String(v);
+}: TooltipContentProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const header = labelFormatter(String(label ?? ""));
+  const formatValue = (value: number | string | undefined) =>
+    valueFormatter ? valueFormatter(Number(value)) : String(value);
+  const rows = tooltipRows(payload ?? [], { sortByValue, hideZero }).map((row) => ({
+    name: String(row.name ?? ""),
+    value: formatValue(row.value),
+    color: row.color,
+  }));
+  const total = showTotal ? formatValue(tooltipTotal(payload ?? [])) : null;
+  const isVisible = active && (rows.length > 0 || total !== null);
+  const summary = [header, ...rows.map(({ name, value }) => `${name} ${value}`),
+    ...(total === null ? [] : [`Total ${total}`])].join(". ");
+  const x = coordinate?.x;
+  const y = coordinate?.y;
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const chart = panel?.closest<HTMLElement>(".recharts-wrapper");
+    if (!panel || !chart || x == null || y == null) {
+      setAnnouncement("");
+      return;
+    }
+
+    // F-01: Keep the live region mounted and announce values during keyboard exploration.
+    setAnnouncement(chart.contains(document.activeElement) ? summary : "");
+
+    // F-06: Recharts positions within the plot. The card must also fit the visible viewport.
+    const place = () => {
+      const chartBounds = chart.getBoundingClientRect();
+      const offscreen = chartBounds.bottom <= 0 || chartBounds.top >= innerHeight;
+      panel.style.visibility = offscreen ? "hidden" : "";
+      if (offscreen) return;
+
+      const panelWidth = panel.offsetWidth;
+      const panelHeight = panel.offsetHeight;
+      const viewportWidth = document.body.clientWidth;
+      const gutter = 4;
+      const anchorX = chartBounds.left + x;
+      const preferredLeft = anchorX + panelWidth <= viewportWidth - gutter
+        ? anchorX : anchorX - panelWidth;
+      const left = Math.max(gutter, Math.min(preferredLeft, viewportWidth - panelWidth - gutter));
+      const top = Math.max(gutter, Math.min(chartBounds.top + y - 8, innerHeight - panelHeight - gutter));
+      panel.style.left = `${left - chartBounds.left}px`;
+      panel.style.top = `${top - chartBounds.top}px`;
+    };
+
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(panel);
+    observer.observe(chart);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, { capture: true, passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [isVisible, summary, x, y]);
+
+  const dense = rows.length > 8;
   return (
-    <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
-      <div className="mb-1 font-medium text-popover-foreground">{header}</div>
-      <ul className="space-y-0.5">
-        {rows.map((p, i) => {
-          const name = String(p.name ?? "");
-          const value = valueFormatter ? fmt(Number(p.value), name) : String(p.value);
-          return (
-            <li key={i} className="flex items-center gap-2 text-popover-foreground">
-              <span
-                aria-hidden="true"
-                className="inline-block size-2.5 shrink-0 rounded-[2px]"
-                style={{ backgroundColor: p.color }}
-              />
-              <span className="text-muted-foreground">{name}</span>
-              <span className="ml-auto pl-3 font-medium tabular-nums">{value}</span>
-            </li>
-          );
-        })}
-        {showTotal && (
-          <li className="mt-1 flex items-center gap-2 border-t pt-1 text-popover-foreground">
-            <span className="font-medium">Total</span>
-            <span className="ml-auto pl-3 font-medium tabular-nums">
-              {fmt(tooltipTotal(payload), "Total")}
-            </span>
-          </li>
-        )}
-      </ul>
-    </div>
+    <>
+      {typeof document !== "undefined" && createPortal(
+        <div className="sr-only" role="status" aria-atomic="true">{announcement}</div>,
+        document.body,
+      )}
+      {isVisible && (
+        <div
+          ref={panelRef}
+          className={cn(
+            "pointer-events-auto absolute max-h-[calc(100dvh-8px)] max-w-[calc(100dvw-max(1rem,20px))] overflow-auto rounded-md border bg-popover p-2 text-xs text-popover-foreground shadow-md",
+            dense ? "w-[52rem]" : "w-max",
+          )}
+          // F-05: Pointer movement over the card must not advance the chart's active point.
+          onMouseMove={(event) => event.stopPropagation()}
+        >
+          <div className="mb-1 font-medium">{header}</div>
+          <ul className={cn("space-y-0.5", dense && "grid grid-cols-2 gap-x-2 space-y-0 md:grid-cols-3")}>
+            {rows.map(({ name, value, color }) => (
+              <li key={name} className={cn("min-w-0", !dense && "flex items-baseline gap-1 sm:gap-2")}>
+                <span
+                  aria-hidden="true"
+                  className={cn("inline-block size-2.5 shrink-0 rounded-[2px]", dense && "mr-1 hidden sm:inline-block")}
+                  style={{ backgroundColor: color }}
+                />
+                <span className="min-w-0 wrap-anywhere text-muted-foreground">{name}</span>
+                {dense && " "}
+                <span className={cn("whitespace-nowrap font-medium tabular-nums", !dense && "ml-auto shrink-0")}>{value}</span>
+              </li>
+            ))}
+            {total !== null && (
+              <li className="col-span-full mt-1 flex items-center gap-2 border-t pt-1 font-medium">
+                <span>Total</span>
+                <span className="ml-auto tabular-nums">{total}</span>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ChartTooltip(props: ChartTooltipProps) {
+  return (
+    <Tooltip
+      isAnimationActive={false}
+      wrapperStyle={{ transform: "none", zIndex: 45 }}
+      content={<ChartTooltipContent {...props} />}
+    />
   );
 }

@@ -80,7 +80,8 @@ export function MeetingHeatmap({ cells }: { cells: MeetingHeatCell[] }) {
                 <th scope="row" className="sticky left-0 bg-card pr-1 text-left">{DAY_LABELS[day]}</th>
                 {hours.map((h) => {
                   const count = lookup.get(`${day}:${h}`) ?? 0;
-                  const shade = count ? shades[Math.ceil(count / max * shades.length) - 1] : "bg-muted text-muted-foreground";
+                  // F-04: Use foreground on muted for zero-count cells.
+                  const shade = count ? shades[Math.ceil(count / max * shades.length) - 1] : "bg-muted text-foreground";
                   return <td key={h} className={`rounded-sm px-1 py-2 ${shade}`}>{count}</td>;
                 })}
               </tr>
