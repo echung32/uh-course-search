@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { APP_PORT, GATEWAY_COUNTER_PORT, GATEWAY_PORT, MOCK_SIS_PORT } from "./e2e/ports";
 
 /**
  * Playwright config for the UH course-search web app.
@@ -9,9 +10,8 @@ import { defineConfig, devices } from "@playwright/test";
  * the local mock SIS server (e2e/mock-sis-server.mjs), which the app reaches via
  * SIS_BASE_URL. Nothing here touches the live UH host.
  */
-const MOCK_SIS_PORT = 9999;
-// Overridable so a run doesn't collide with a dev server on the default port.
-const APP_PORT = Number(process.env.E2E_APP_PORT ?? 4321);
+// Ports (e2e/ports.ts) are env-overridable so a run doesn't collide with a dev
+// server or with another checkout's e2e run.
 const SIS_BASE_URL = `http://127.0.0.1:${MOCK_SIS_PORT}/StudentRegistrationSsb`;
 const ADMIN_SECRET = "e2e-admin-secret";
 // wrangler dev's local state (the SESSION KV namespace) for e2e, kept apart from
@@ -19,8 +19,6 @@ const ADMIN_SECRET = "e2e-admin-secret";
 const E2E_PERSIST = ".wrangler-e2e";
 // The Worker reaches the DB through the home SQL gateway (production's path),
 // run here over the e2e files by e2e/gateway-server.ts.
-const GATEWAY_PORT = 8788;
-const GATEWAY_COUNTER_PORT = 8789;
 const GATEWAY_SECRET = "e2e-gateway-secret";
 
 export default defineConfig({
@@ -48,12 +46,12 @@ export default defineConfig({
     {
       name: "firefox",
       use: { ...devices["Desktop Firefox"] },
-      testIgnore: ["**/ingest.spec.ts", "**/mcp.spec.ts", "**/mcp-units.spec.ts", "**/schedule-units.spec.ts", "**/gateway-units.spec.ts", "**/gateway-down.spec.ts", "**/fragments-units.spec.ts", "**/crseavail-units.spec.ts", "**/course-facts.spec.ts", "**/sis-schemas-units.spec.ts"],
+      testIgnore: ["**/ingest.spec.ts", "**/mcp.spec.ts", "**/mcp-units.spec.ts", "**/schedule-units.spec.ts", "**/gateway-units.spec.ts", "**/gateway-down.spec.ts", "**/fragments-units.spec.ts", "**/crseavail-units.spec.ts", "**/course-facts.spec.ts", "**/sis-schemas-units.spec.ts", "**/a11y-helpers.spec.ts", "**/axe.spec.ts"],
     },
     {
       name: "webkit",
       use: { ...devices["Desktop Safari"] },
-      testIgnore: ["**/ingest.spec.ts", "**/mcp.spec.ts", "**/mcp-units.spec.ts", "**/schedule-units.spec.ts", "**/gateway-units.spec.ts", "**/gateway-down.spec.ts", "**/fragments-units.spec.ts", "**/crseavail-units.spec.ts", "**/course-facts.spec.ts", "**/sis-schemas-units.spec.ts"],
+      testIgnore: ["**/ingest.spec.ts", "**/mcp.spec.ts", "**/mcp-units.spec.ts", "**/schedule-units.spec.ts", "**/gateway-units.spec.ts", "**/gateway-down.spec.ts", "**/fragments-units.spec.ts", "**/crseavail-units.spec.ts", "**/course-facts.spec.ts", "**/sis-schemas-units.spec.ts", "**/a11y-helpers.spec.ts", "**/axe.spec.ts"],
     },
   ],
 

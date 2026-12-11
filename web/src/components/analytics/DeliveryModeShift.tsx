@@ -7,14 +7,17 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
   ResponsiveContainer,
 } from "recharts";
 import { pivotByTerm, toPercent, type FacetTrendPoint } from "./pivot";
 import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
+import { ChartDataTable } from "./ChartDataTable";
+import { DELIVERY_PALETTE } from "./palette";
 
-const PALETTE = ["#2563eb", "#16a34a", "#d97706", "#7c3aed", "#dc2626", "#0891b2"];
+const CHART_TITLE = "Delivery-mode shift";
+const PALETTE = DELIVERY_PALETTE;
+const formatPercent = (value: number) => `${value.toFixed(1)}%`;
 
 export function DeliveryModeShift({
   points,
@@ -41,25 +44,18 @@ export function DeliveryModeShift({
   );
   const data = React.useMemo(() => toPercent(rows, keys), [rows, keys]);
   if (data.length === 0) {
-    return <p className="text-sm text-muted-foreground">No data.</p>;
+    return <p role="status" className="text-sm text-muted-foreground">No data.</p>;
   }
   return (
     <div>
       <ResponsiveContainer width="100%" height={320}>
-        <AreaChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+        <AreaChart title={CHART_TITLE} desc="Use Left and Right Arrow to explore terms, or open the data table below."
+          data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} />
-          <YAxis fontSize={12} unit="%" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
-          <Tooltip
-            content={
-              <ChartTooltip
-                labelFormatter={termLabel}
-                valueFormatter={(v) => `${v.toFixed(1)}%`}
-                sortByValue
-                hideZero
-              />
-            }
-          />
+          {/* F-03: Axis labels inherit the theme's readable text color. */}
+          <XAxis dataKey="term" tickFormatter={termLabel} fontSize={12} tick={{ fill: "hsl(var(--muted-foreground))" }} />
+          <YAxis fontSize={12} tick={{ fill: "hsl(var(--muted-foreground))" }} unit="%" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
+          <ChartTooltip labelFormatter={termLabel} valueFormatter={formatPercent} sortByValue hideZero />
           {keys.map((k, i) => (
             <Area
               key={k}
@@ -67,6 +63,13 @@ export function DeliveryModeShift({
               dataKey={k}
               name={k}
               stackId="1"
+              // Light mode keeps soft fills: under WCAG 1.4.11 the bands aren't
+              // "required for understanding" because the data table below the
+              // chart gives every value, and each band's edge is its own colour
+              // at full strength. Dark mode draws them opaque with separators
+              // (globals.css, .stacked-band). The stroke is also the tooltip's
+              // colour square, so it must stay the series colour.
+              className="stacked-band"
               stroke={PALETTE[i % PALETTE.length]}
               fill={PALETTE[i % PALETTE.length]}
               fillOpacity={0.7}
@@ -75,6 +78,12 @@ export function DeliveryModeShift({
         </AreaChart>
       </ResponsiveContainer>
       <ChartLegend keys={keys} palette={PALETTE} />
+      <ChartDataTable caption={CHART_TITLE} columns={keys} formatValue={formatPercent}
+        rows={data.map((row) => ({
+          id: String(row.term),
+          term: termLabel(String(row.term)),
+          values: keys.map((key) => Number(row[key])),
+        }))} />
     </div>
   );
 }

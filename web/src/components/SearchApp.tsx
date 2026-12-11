@@ -10,6 +10,7 @@ import { NuqsAdapter } from "nuqs/adapters/react";
 import {
   SearchForm,
   formValuesKey,
+  isWellFormedCrn,
   pickDefaultTerm,
   type SearchFormValues,
 } from "./SearchForm";
@@ -251,7 +252,19 @@ function SearchAppInner({ terms }: SearchAppProps) {
   // changes — including on mount, so a shared link reproduces its results.
   useEffect(() => {
     if (!q.term) return;
-    runSearch(q);
+    // A malformed CRN (e.g. a hand-edited link) would only come back as "No
+    // results"; the form flags it on the field instead, so don't look it up.
+    // A whitespace-only CRN is no CRN (the form shows it as empty).
+    const crn = q.crn.trim();
+    if (crn && !isWellFormedCrn(crn)) {
+      requestSeq.current++; // the aborted request is stale: its rejection must not show as an error
+      inflight.current?.abort();
+      setResults(null);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+    runSearch({ ...q, crn });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     q.term,

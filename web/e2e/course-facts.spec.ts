@@ -3,8 +3,9 @@
 // serves /crseavail/api/*). Seeds course_section by running syncTerm on the mock.
 import { test, expect } from "@playwright/test";
 import { freshSearchDb, type FreshSearchDb } from "./sqlite-fixture";
+import { MOCK_ORIGIN } from "./ports";
 
-const MOCK = process.env.E2E_MOCK_ORIGIN ?? "http://127.0.0.1:9999"; // the Playwright-started mock
+const MOCK = MOCK_ORIGIN; // the Playwright-started mock
 const TERM = "202730";
 const ENV_KEYS = [
   "SIS_BASE_URL",

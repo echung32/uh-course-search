@@ -35,6 +35,9 @@ yarn-error.log*
 # Cloudflare
 .wrangler
 .wrangler-e2e
+# local accessibility-audit server (state + isolated build copy)
+.wrangler-audit
+.audit-dist
 # Local SQLite databases (yarn db:init) and the e2e suite's throwaway copies
 .data/
 .e2e-data/

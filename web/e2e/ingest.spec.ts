@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { execSync, execFileSync } from "node:child_process";
 import { E2E_DB } from "./db-files";
+import { GATEWAY_COUNTER_ORIGIN, MOCK_ORIGIN } from "./ports";
 
 // Exercises the Banner-facing ingestion path end-to-end: the admin sync route
 // drives the mock SIS server (handshake → subjects → paginated searchResults)
@@ -26,7 +27,7 @@ async function searchCount(
 }
 
 // Gateway round-trip counter from e2e/gateway-server.ts.
-const GATEWAY_COUNTER = "http://127.0.0.1:8789/count";
+const GATEWAY_COUNTER = `${GATEWAY_COUNTER_ORIGIN}/count`;
 async function resetGatewayCount(): Promise<void> {
   await fetch(GATEWAY_COUNTER, { method: "DELETE" });
 }
@@ -258,8 +259,7 @@ test("admin sync rejects requests without the secret", async ({ request }) => {
   expect(res.status()).toBe(401);
 });
 
-// The mock's control port — matches MOCK_SIS_PORT in playwright.config.ts.
-const MOCK_ORIGIN = "http://127.0.0.1:9999";
+// The mock's control origin (e2e/ports.ts) is imported at the top.
 
 test("scheduled refresh: diff-driven detail re-fetch (Tier B1)", async ({ request }) => {
   // Advance the mock catalog to phase 2:
@@ -795,7 +795,7 @@ test("daily command refreshes, rolls up, and builds prereqs", () => {
       ...process.env,
       SEARCH_DB_FILE: E2E_DB.search,
       ANALYTICS_DB_FILE: E2E_DB.analytics,
-      SIS_BASE_URL: "http://127.0.0.1:9999/StudentRegistrationSsb",
+      SIS_BASE_URL: `${MOCK_ORIGIN}/StudentRegistrationSsb`,
       CRSEAVAIL: "1",
       CRSEAVAIL_BASE_URL: `${MOCK_ORIGIN}/crseavail/api`,
       CRSEAVAIL_DELAY_MS: "0",

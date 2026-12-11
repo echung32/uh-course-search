@@ -1,0 +1,25 @@
+/* F-07: React Flow's custom nodes need their own keyboard focus indicator. */
+.prereq-canvas .react-flow__node-course:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+/* F-11: Reveal the course name for both pointer and keyboard users. */
+.prereq-canvas .react-flow__node-course:is(:focus-visible, :hover) {
+  z-index: 1001 !important;
+}
+
+.prereq-canvas .react-flow__node-course:is(:focus-visible, :hover) .course-node-title {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* F-09: Keep the attribution readable in both themes. */
+.prereq-canvas .react-flow__attribution {
+  background: hsl(var(--background));
+}
+
+.prereq-canvas .react-flow__attribution a {
+  color: hsl(var(--foreground));
+}

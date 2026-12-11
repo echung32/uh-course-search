@@ -30,7 +30,7 @@ export const STATUS_RAIL: Record<SectionStatus, string> = {
   closed: "border-l-muted-foreground/30",
 };
 
-/** Human label for the rail's `title` tooltip + screen-reader text. */
+/** The status in words, shown under the enrollment count (the rail only repeats it in colour). */
 export const STATUS_LABEL: Record<SectionStatus, string> = {
   open: "Open",
   waitlist: "Waitlist",

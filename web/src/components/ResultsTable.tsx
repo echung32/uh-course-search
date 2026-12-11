@@ -32,7 +32,7 @@ import {
 import { SectionDetails } from "./SectionDetails";
 import { CoverageDialog, type CoverageParams } from "./CoverageDialog";
 import { abbreviateCampus } from "@/lib/campuses";
-import { SCHEDULE_COLUMNS, ScheduleCells } from "@/components/ScheduleCell";
+import { SCHEDULE_COLUMNS, SCHEDULE_HEADERS, ScheduleCells } from "@/components/ScheduleCell";
 import { cn } from "@/lib/utils";
 import { sectionStatus, STATUS_RAIL, STATUS_LABEL } from "@/lib/sectionStatus";
 import {
@@ -92,11 +92,7 @@ function SectionRow({
       className="cursor-pointer"
       onClick={() => setExpanded((v) => !v)}
     >
-      <TableCell
-        className={cn("w-8 border-l-4", STATUS_RAIL[status])}
-        title={STATUS_LABEL[status]}
-      >
-        <span className="sr-only">{STATUS_LABEL[status]}</span>
+      <TableCell className={cn("w-8 border-l-4", STATUS_RAIL[status])}>
         <button type="button" className="grid size-8 place-items-center rounded"
           aria-label={`Details for ${section.subjectCourse}, CRN ${section.courseReferenceNumber}`}
           aria-expanded={expanded}
@@ -154,6 +150,10 @@ function SectionRow({
       <TableCell className="text-center text-sm">
         <span className={section.seatsAvailable > 0 ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
           {section.enrollment}/{section.maximumEnrollment}
+        </span>
+        {/* The status in words; the row's coloured rail repeats it visually (WCAG 1.4.1). */}
+        <span data-testid="section-status" className="block text-xs text-muted-foreground">
+          {STATUS_LABEL[status]}
         </span>
       </TableCell>
       <TableCell className="text-center text-sm">
@@ -249,7 +249,10 @@ export function ResultsTable({
           shift). Hidden entirely only when there is nothing to show. */}
       <div className={results || isLoading ? "flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between" : "sr-only"}>
           <span>
-            <span role="status" aria-atomic="true">{results && !isLoading ? summary : ""}</span>
+            <span role="status" aria-atomic="true">
+              {/* Announce a running search (WCAG 4.1.3) without changing what's on screen. */}
+              {isLoading ? <span className="sr-only">Searching…</span> : results ? summary : ""}
+            </span>
             {!results && isLoading && <Skeleton aria-hidden="true" className="inline-block h-4 w-56 align-middle" />}
             {totalCount > 0 && results?.coverage && searchParams && (
               <>
@@ -338,18 +341,23 @@ export function ResultsTable({
         <Table scrollLabel="Course section results">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-8" />
-              <TableHead className="w-20">CRN</TableHead>
-              <TableHead className="w-24">Course</TableHead>
-              {showCampus && <TableHead>Campus</TableHead>}
-              <TableHead className="w-16 text-center">Sec</TableHead>
-              <TableHead>Title</TableHead>
-              <TableHead className="w-16 text-center">Cr</TableHead>
-              <TableHead>Instructor</TableHead>
-              <TableHead colSpan={SCHEDULE_COLUMNS}>Schedule</TableHead>
-              <TableHead className="w-20 text-center">Enrolled</TableHead>
-              <TableHead className="w-20 text-center">Waitlist</TableHead>
-              <TableHead>Attributes</TableHead>
+              <TableHead rowSpan={2} className="w-8"><span className="sr-only">Details</span></TableHead>
+              <TableHead rowSpan={2} className="w-20">CRN</TableHead>
+              <TableHead rowSpan={2} className="w-24">Course</TableHead>
+              {showCampus && <TableHead rowSpan={2}>Campus</TableHead>}
+              <TableHead rowSpan={2} className="w-16 text-center">Sec</TableHead>
+              <TableHead rowSpan={2}>Title</TableHead>
+              <TableHead rowSpan={2} className="w-16 text-center">Cr</TableHead>
+              <TableHead rowSpan={2}>Instructor</TableHead>
+              <TableHead colSpan={SCHEDULE_COLUMNS} className="h-8 pb-0">Schedule</TableHead>
+              <TableHead rowSpan={2} className="w-20 text-center">Enrolled</TableHead>
+              <TableHead rowSpan={2} className="w-20 text-center">Waitlist</TableHead>
+              <TableHead rowSpan={2}>Attributes</TableHead>
+            </TableRow>
+            <TableRow>
+              {SCHEDULE_HEADERS.map((h) => (
+                <TableHead key={h} className="h-6 px-2 pb-1 text-xs font-normal">{h}</TableHead>
+              ))}
             </TableRow>
           </TableHeader>
           {/* Skeleton only for the first load. Once there are results, a page

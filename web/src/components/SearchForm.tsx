@@ -70,9 +70,15 @@ const DISCRETE_DELAY_MS = 120;
 // Both are exact-match filters, so a partial value ("1", "11") can only ever
 // return nothing — and on a dynamic term would cost a live Banner call — so
 // auto-search waits until the value looks complete. Manual Search still sends
-// whatever was typed.
+// whatever course number was typed; a CRN that isn't five digits is rejected
+// with a field error instead (see handleSubmit).
 const COURSE_NUMBER_RE = /^\d{3,4}[A-Z]{0,2}$/i;
 const CRN_RE = /^\d{5}$/;
+
+/** Whether a CRN has Banner's five-digit shape (an empty CRN is not a CRN search). */
+export function isWellFormedCrn(crn: string): boolean {
+  return CRN_RE.test(crn.trim());
+}
 
 /** Whether the draft is complete enough to search without an explicit submit. */
 export function isAutoSearchable(v: SearchFormValues): boolean {
@@ -134,6 +140,20 @@ export function SearchForm({
   const [department, setDepartment] = useState(initialValues.department);
   const [openOnly, setOpenOnly] = useState(initialValues.openOnly);
   const [crn, setCrn] = useState(initialValues.crn);
+  // Set when Search is pressed with a CRN that isn't five digits; cleared on edit.
+  // Also set on mount for a shared link whose CRN is malformed (SearchApp skips that lookup).
+  const [crnError, setCrnError] = useState(() => !!initialValues.crn.trim() && !isWellFormedCrn(initialValues.crn));
+  const crnInput = useRef<HTMLInputElement>(null);
+  const crnErrorText = useRef<HTMLParagraphElement>(null);
+  // Bumped on each rejected submit. The effect runs after the error has
+  // rendered, so the field is focused with its description already in place
+  // and the message itself is brought on screen (it sits below the field).
+  const [crnRejections, setCrnRejections] = useState(0);
+  useEffect(() => {
+    if (crnRejections === 0) return;
+    crnInput.current?.focus();
+    crnErrorText.current?.scrollIntoView({ block: "nearest" });
+  }, [crnRejections]);
   const [attributes, setAttributes] = useState<string[]>(initialValues.attributes);
   const [attributeOptions, setAttributeOptions] = useState<AutocompleteItem[]>([]);
   const [attributesLoading, setAttributesLoading] = useState(false);
@@ -329,6 +349,13 @@ export function SearchForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!term) return;
+    // A malformed CRN would only come back as "No results" — say what's wrong
+    // on the field instead (WCAG 3.3.1, 3.3.3).
+    if (draft.crn && !isWellFormedCrn(draft.crn)) {
+      setCrnError(true);
+      setCrnRejections((n) => n + 1);
+      return;
+    }
     commit(draft);
   }
 
@@ -388,14 +415,25 @@ export function SearchForm({
           <Label htmlFor="crn">CRN</Label>
           <Input
             id="crn"
+            ref={crnInput}
             inputMode="numeric"
             placeholder="e.g. 71843"
             value={crn}
-            onChange={(e) => debounced(setCrn)(e.target.value)}
+            onChange={(e) => {
+              setCrnError(false);
+              debounced(setCrn)(e.target.value);
+            }}
             maxLength={10}
+            aria-invalid={crnError || undefined}
+            aria-describedby={[crnError && "crn-error", crnMode && "crn-hint"].filter(Boolean).join(" ") || undefined}
           />
+          {crnError && (
+            <p id="crn-error" ref={crnErrorText} role="alert" className="text-xs text-destructive">
+              Enter a 5-digit CRN, e.g. 71843.
+            </p>
+          )}
           {crnMode && (
-            <p className="text-xs text-muted-foreground">
+            <p id="crn-hint" className="text-xs text-muted-foreground">
               Looks up one section in the selected term; other filters are ignored.
             </p>
           )}
