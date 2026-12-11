@@ -119,6 +119,19 @@ test.describe("results table structure", () => {
     expect(await headerOf("schedule-dates")).toBe("Dates");
   });
 
+  test("F-16: no Dates column when no meeting on the page has dates to show", async ({ page }) => {
+    // CRN 10004 (ICS 211) meets on the term's usual dates, so its Dates cell
+    // would be empty: the page drops the column and its header.
+    await page.goto("/?term=202710&crn=10004");
+    await expect(page.getByText(/of 1 sections/)).toBeVisible();
+    for (const name of ["Days", "Time", "Room"]) {
+      await expect(page.getByRole("columnheader", { name, exact: true })).toHaveCount(1);
+    }
+    await expect(page.getByRole("columnheader", { name: "Dates", exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("schedule-dates")).toHaveCount(0);
+    await expect(page.getByRole("columnheader", { name: "Schedule" })).toHaveAttribute("colspan", "3");
+  });
+
   test("F-16: multi-meeting lines are numbered for screen readers, visible text unchanged", async ({ page }) => {
     const row = page.getByRole("row").filter({ hasText: "10005" });
     const time = row.getByTestId("schedule-time");

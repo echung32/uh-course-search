@@ -334,7 +334,7 @@ database as the audit (term 202730).
 | F-13 | fixed | `--destructive` is a darker red in light and a lighter red in dark; destructive surfaces use a matching foreground. | Error banner 5.41:1 / 6.57:1, inline error 6.42:1 / 7.28:1 (light / dark). |
 | F-14 | fixed | `--input` border colour darkened (light) / lightened (dark). | Text inputs, menu buttons and pager buttons 3.26:1 in both themes (was 1.23 / 1.37:1). |
 | F-15 | fixed | The keyboard-active option has a 2 px inset outline in every list type (pickers, Attributes, Rows per page). | Outline 18.26:1 light, 9.85:1 dark against the highlighted option. |
-| F-16 | fixed | Days / Time / Room / Dates are real column headers under "Schedule"; lines of a multi-meeting section are numbered for assistive technology. | CRN 54558: "Meeting 1" pairs 9:00–10:15 AM with ART 132, "Meeting 2" 10:30–11:45 AM with POST 318A; blank slots are not numbered. |
+| F-16 | fixed | Days / Time / Room / Dates are real column headers under "Schedule" (Dates only when a meeting on the page has dates to show, so no header sits over an empty column); lines of a multi-meeting section are numbered for assistive technology. | CRN 54558: "Meeting 1" pairs 9:00–10:15 AM with ART 132, "Meeting 2" 10:30–11:45 AM with POST 318A; blank slots are not numbered. |
 | F-17 | fixed | Open / Waitlist / Closed is written under the enrollment count; first column header is named "Details". | Status text 4.76:1 light, 7.80:1 dark. |
 | F-18 | fixed | The results status region says "Searching…" while a search runs. | Status: "Searching…" → "Showing 1–8 of 8 sections". |
 | F-19 | fixed | The freshness dialog's load error is an alert. | `alert: Failed to load coverage`; text 6.42:1 / 7.28:1. |

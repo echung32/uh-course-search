@@ -32,7 +32,7 @@ import {
 import { SectionDetails } from "./SectionDetails";
 import { CoverageDialog, type CoverageParams } from "./CoverageDialog";
 import { abbreviateCampus } from "@/lib/campuses";
-import { SCHEDULE_COLUMNS, SCHEDULE_HEADERS, ScheduleCells } from "@/components/ScheduleCell";
+import { ScheduleCells, meetingsNeedDates, scheduleHeaders } from "@/components/ScheduleCell";
 import { cn } from "@/lib/utils";
 import { sectionStatus, STATUS_RAIL, STATUS_LABEL } from "@/lib/sectionStatus";
 import {
@@ -43,13 +43,16 @@ import {
 import { PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from "@/lib/pageSize";
 import type { CourseSection, DateRange, MeetingTime, SearchResultsResponse } from "@/lib/sis/types";
 
-// Total columns including the leading expand toggle and the (optional) Campus
-// column — kept in sync with the header / skeleton / empty-state colSpans below.
-// Schedule is one header over SCHEDULE_COLUMNS sub-columns (Days | Time | Room | Dates).
-const COLUMN_COUNT = 11 + SCHEDULE_COLUMNS;
+// Total columns including the leading expand toggle, the (optional) Campus
+// column and the Schedule sub-columns (Days | Time | Room, plus Dates when the
+// page has any) — kept in sync with the header / skeleton / empty-state /
+// expanded-row colSpans below.
+function columnCount(showCampus: boolean, scheduleColumns: number): number {
+  return 10 + (showCampus ? 1 : 0) + scheduleColumns;
+}
 
-function columnCount(showCampus: boolean): number {
-  return showCampus ? COLUMN_COUNT : COLUMN_COUNT - 1;
+function sectionMeetings(section: CourseSection): MeetingTime[] {
+  return section.meetingsFaculty.map((mf) => mf.meetingTime).filter((mt): mt is MeetingTime => mt != null);
 }
 
 interface ResultsTableProps {
@@ -75,16 +78,20 @@ function SectionRow({
   onSelectCrn,
   showCampus,
   usualDateRange,
+  showDates,
+  columns,
 }: {
   section: CourseSection;
   onSelectCrn: (crn: string, trigger?: HTMLElement) => void;
   showCampus: boolean;
   usualDateRange: DateRange | null | undefined;
+  showDates: boolean;
+  columns: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   const status = sectionStatus(section);
   const primaryFaculty = section.faculty.find((f) => f.primaryIndicator) ?? section.faculty[0];
-  const meetings = section.meetingsFaculty.map((mf) => mf.meetingTime).filter((mt): mt is MeetingTime => mt != null);
+  const meetings = sectionMeetings(section);
 
   return (
     <>
@@ -146,7 +153,7 @@ function SectionRow({
           <span className="text-muted-foreground text-sm">TBA</span>
         )}
       </TableCell>
-      <ScheduleCells meetings={meetings} usualDateRange={usualDateRange} />
+      <ScheduleCells meetings={meetings} usualDateRange={usualDateRange} showDates={showDates} />
       <TableCell className="text-center text-sm">
         <span className={section.seatsAvailable > 0 ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
           {section.enrollment}/{section.maximumEnrollment}
@@ -184,7 +191,7 @@ function SectionRow({
     {expanded && (
       <TableRow className="bg-muted/30 hover:bg-muted/30">
         <TableCell
-          colSpan={columnCount(showCampus)}
+          colSpan={columns}
           className={cn("px-0 py-0 align-top border-l-4", STATUS_RAIL[status])}
         >
           <div className="sticky left-0 w-full max-w-[calc(100cqi-4px)] px-4 sm:px-6">
@@ -227,7 +234,11 @@ export function ResultsTable({
   onSelectCrn,
   showCampus = true,
 }: ResultsTableProps) {
-  const columns = columnCount(showCampus);
+  // The Dates sub-column only when some meeting on this page has dates to show.
+  const showDates =
+    results?.data.some((s) => meetingsNeedDates(sectionMeetings(s), results.usualDateRange)) ?? false;
+  const headers = scheduleHeaders(showDates);
+  const columns = columnCount(showCampus, headers.length);
 
   const totalCount = results?.totalCount ?? 0;
   const pageOffset = results?.pageOffset ?? 0;
@@ -349,13 +360,13 @@ export function ResultsTable({
               <TableHead rowSpan={2}>Title</TableHead>
               <TableHead rowSpan={2} className="w-16 text-center">Cr</TableHead>
               <TableHead rowSpan={2}>Instructor</TableHead>
-              <TableHead colSpan={SCHEDULE_COLUMNS} className="h-8 pb-0">Schedule</TableHead>
+              <TableHead colSpan={headers.length} className="h-8 pb-0">Schedule</TableHead>
               <TableHead rowSpan={2} className="w-20 text-center">Enrolled</TableHead>
               <TableHead rowSpan={2} className="w-20 text-center">Waitlist</TableHead>
               <TableHead rowSpan={2}>Attributes</TableHead>
             </TableRow>
             <TableRow>
-              {SCHEDULE_HEADERS.map((h) => (
+              {headers.map((h) => (
                 <TableHead key={h} className="h-6 px-2 pb-1 text-xs font-normal">{h}</TableHead>
               ))}
             </TableRow>
@@ -389,6 +400,8 @@ export function ResultsTable({
                   onSelectCrn={onSelectCrn}
                   showCampus={showCampus}
                   usualDateRange={results?.usualDateRange}
+                  showDates={showDates}
+                  columns={columns}
                 />
               ))
             )}

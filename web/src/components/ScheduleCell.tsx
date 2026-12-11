@@ -13,11 +13,22 @@ import {
 } from "@/lib/meetingTime";
 import type { DateRange, MeetingTime } from "@/lib/sis/types";
 
-/** The Schedule group's sub-columns, in order; each gets its own header cell. */
-export const SCHEDULE_HEADERS = ["Days", "Time", "Room", "Dates"] as const;
+/**
+ * The Schedule group's sub-columns, in order; each gets its own header cell.
+ * Dates is left out when no meeting on the page has dates to show, so an
+ * all-empty column doesn't carry a header.
+ */
+export function scheduleHeaders(showDates: boolean): string[] {
+  return showDates ? ["Days", "Time", "Room", "Dates"] : ["Days", "Time", "Room"];
+}
 
-/** How many table columns the Schedule group spans (Days | Time | Room | Dates). */
-export const SCHEDULE_COLUMNS = SCHEDULE_HEADERS.length;
+/** Whether any of these meetings gets a date line (see shouldShowMeetingDates). */
+export function meetingsNeedDates(
+  meetings: MeetingTime[],
+  usualDateRange: DateRange | null | undefined
+): boolean {
+  return meetings.some((mt) => shouldShowMeetingDates(mt, usualDateRange));
+}
 
 /**
  * The results table's Schedule group: Days | Time | Room | Dates as four real
@@ -26,7 +37,8 @@ export const SCHEDULE_COLUMNS = SCHEDULE_HEADERS.length;
  * no-wrap line per meeting, so a meeting's parts also share a baseline across
  * the four columns (the old Days/Times + Location columns drifted apart as soon
  * as a room wrapped). Dates appear only when they differ from the term's usual
- * range. Meetings with no set time go last.
+ * range; when no row on the page has any (`showDates` false) the Dates column
+ * is left out altogether. Meetings with no set time go last.
  *
  * With more than one meeting, each line carries a visually hidden "Meeting N:"
  * so a screen reader moving down one column can still tell which meeting a
@@ -35,9 +47,11 @@ export const SCHEDULE_COLUMNS = SCHEDULE_HEADERS.length;
 export function ScheduleCells({
   meetings,
   usualDateRange,
+  showDates,
 }: {
   meetings: MeetingTime[];
   usualDateRange: DateRange | null | undefined;
+  showDates: boolean;
 }) {
   const ordered = orderMeetings(meetings);
   const lines = ordered.map((mt) => {
@@ -64,7 +78,7 @@ export function ScheduleCells({
         <ScheduleColumn testId="days" parts={[]} />
         <ScheduleColumn testId="time" parts={[<span className="text-muted-foreground">TBA</span>]} />
         <ScheduleColumn testId="room" parts={[]} />
-        <ScheduleColumn testId="dates" parts={[]} />
+        {showDates && <ScheduleColumn testId="dates" parts={[]} />}
       </>
     );
   }
@@ -92,7 +106,7 @@ export function ScheduleCells({
           l.roomMuted ? <span className="text-muted-foreground">{l.room}</span> : l.room
         )}
       />
-      <ScheduleColumn
+      {showDates && <ScheduleColumn
         numbered={numbered}
         testId="dates"
         className="text-xs text-muted-foreground"
@@ -106,7 +120,7 @@ export function ScheduleCells({
             ""
           )
         )}
-      />
+      />}
     </>
   );
 }
