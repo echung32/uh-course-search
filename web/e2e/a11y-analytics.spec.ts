@@ -106,7 +106,21 @@ for (const colorScheme of THEMES) {
       }
     });
 
-    test("stacked-chart tooltips show each series' colour square", async ({ page }) => {
+    for (const [size, viewport] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]] as const) {
+    test(`stacked-chart tooltips show each series' colour square (${size})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      // The fixture has few series; add long-named ones so the tooltip uses its
+      // many-series (more than 8) layout, as on the real site.
+      for (const api of ["university-trend", "delivery-mode"]) {
+        await page.route(`**/api/analytics/${api}*`, async (route) => {
+          const body = await (await route.fetch()).json();
+          const terms = [...new Set(body.points.map((p: { term: string }) => p.term))];
+          for (const term of terms) for (let i = 1; i <= 12; i++) {
+            body.points.push({ ...body.points.find((p: { term: string }) => p.term === term), facetValue: `Long series name number ${i} Community College` });
+          }
+          await route.fulfill({ json: body });
+        });
+      }
       await page.goto("/analytics?range=all");
       for (const name of ["University enrollment trend", "Delivery-mode shift"]) {
         const card = chartCard(page, name);
@@ -118,16 +132,23 @@ for (const colorScheme of THEMES) {
         const squares = await rows.evaluateAll((items) => items.map((li) => ({
           name: li.querySelector(".text-muted-foreground")?.textContent?.trim() ?? "",
           color: getComputedStyle(li.querySelector("span[aria-hidden]")!).backgroundColor,
+          drawn: li.querySelector("span[aria-hidden]")!.getBoundingClientRect().width > 0,
           card: (() => { let e: Element | null = li; while (e) { const c = getComputedStyle(e).backgroundColor; if (c !== "rgba(0, 0, 0, 0)") return c; e = e.parentElement; } return ""; })(),
         })));
         expect(squares.length).toBeGreaterThan(0);
         for (const square of squares) {
+          expect(square.drawn, `${name}: ${square.name} square is shown`).toBe(true);
           expect(square.color, `${name}: ${square.name}`).not.toBe(square.card);
           expect(await contrastRatio(page, square.color, square.card), `${name}: ${square.name}`).toBeGreaterThanOrEqual(3);
         }
+        // The card fits the screen sideways, so no row is cut off.
+        const panel = await card.locator(".recharts-tooltip-wrapper > div").first().boundingBox();
+        expect(panel!.x).toBeGreaterThanOrEqual(0);
+        expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width);
         await page.keyboard.press("Escape");
       }
     });
+    }
 
     test("F-03: chart ticks and legend labels meet minimum text contrast", async ({ page }) => {
       await page.goto("/analytics?range=all");

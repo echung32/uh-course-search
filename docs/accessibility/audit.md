@@ -267,7 +267,7 @@ database as the audit (term 202730).
 - All **20 findings are fixed**, and the **17 criteria that failed now pass**.
   No WCAG 2.1 Level A or AA failure is known in the app.
 - Cross-review, the post-fix spot-check and an independent final review found
-  **14 further problems** — in the fixes themselves, or in claims this
+  **15 further problems** — in the fixes themselves, or in claims this
   re-audit first made about them — 8 graded Important; all are fixed too
   (table below).
 - What this does **not** establish: nobody listened to a screen reader, used
@@ -354,6 +354,7 @@ database as the audit (term 202730).
 | Claude, re-audit | Three F-02 palette colours were under 3:1 even at full strength. | Colours replaced; a test pins every palette colour in both themes. |
 | Final review | F-02 was then reported fixed on the palette colours alone, but the bands were drawn at 60–70% opacity: as rendered, every university-trend band was still under 3:1. | Bands were made opaque with separator lines and the probe was corrected. On review of the result the owner found the light-mode colours too harsh, so light mode went back to soft fills, resting 1.4.11 on the data table (the original R1 position); dark mode stays opaque. A test pins both. |
 | Owner, reviewing screenshots | The stacked-chart tooltips' colour squares were white: they take the band's outline colour, which the opaque-band fix had set to the card colour. | Outlines are the series colour again; a test checks every square against the card in both themes. |
+| Owner, asking about phones | On a phone the many-series tooltip (more than 8 series) hid its colour squares to save width — a phone-only layout no test looked at, since the squares test ran at desktop width and the fixture has at most 8 series. | Every row keeps its square in the 2-column phone layout (still fitting all 22 rows at 320 px with text spacing, F-06); the squares test now also runs at phone width with 20 series. |
 | Final review | The hoverable chart tooltip (F-05) sat under the pointer and swallowed mouse movement: sweeping across a chart stuck on one term. A regression for mouse users. | Tooltip placed clear of the pointer's row; a test sweeps across a dense chart. |
 | Final review | On the analytics page a failed request showed "No data" — the same defect as F-12 — and empty-result messages there and on the graph were not status messages (4.1.3). | A failed chart shows and announces "Couldn't load this chart. Try again later."; empty messages are status messages. |
 | Final review (minor) | The "Closed" badge fell to 4.4:1 while hovered. | Hover tint raised; test covers both themes. |

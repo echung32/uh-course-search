@@ -122,17 +122,23 @@ function ChartTooltipContent({
           onMouseMove={(event) => event.stopPropagation()}
         >
           <div className="mb-1 font-medium">{header}</div>
-          <ul className={cn("space-y-0.5", dense && "grid grid-cols-2 gap-x-2 space-y-0 md:grid-cols-3")}>
+          {/* Many series: two columns even on a phone (so every row fits on
+              screen, F-06), three from md. On a phone a row's name and value
+              wrap as one line of text; from sm the value is right-aligned. Every
+              row keeps its colour square. */}
+          <ul className={cn("space-y-0.5", dense && "grid grid-cols-2 gap-x-2 space-y-0 sm:gap-x-4 md:grid-cols-3")}>
             {rows.map(({ name, value, color }) => (
-              <li key={name} className={cn("min-w-0", !dense && "flex items-baseline gap-1 sm:gap-2")}>
+              <li key={name} className="flex min-w-0 items-baseline gap-1 sm:gap-2">
                 <span
                   aria-hidden="true"
-                  className={cn("inline-block size-2.5 shrink-0 rounded-[2px]", dense && "mr-1 hidden sm:inline-block")}
+                  className="inline-block size-2.5 shrink-0 rounded-[2px]"
                   style={{ backgroundColor: color }}
                 />
-                <span className="min-w-0 wrap-anywhere text-muted-foreground">{name}</span>
-                {dense && " "}
-                <span className={cn("whitespace-nowrap font-medium tabular-nums", !dense && "ml-auto shrink-0")}>{value}</span>
+                <span className={cn("min-w-0 flex-1", dense ? "wrap-anywhere sm:flex sm:gap-2" : "flex gap-1 sm:gap-2")}>
+                  <span className="min-w-0 wrap-anywhere text-muted-foreground">{name}</span>
+                  {dense && " "}
+                  <span className={cn("whitespace-nowrap font-medium tabular-nums", dense ? "sm:ml-auto sm:shrink-0" : "ml-auto shrink-0")}>{value}</span>
+                </span>
               </li>
             ))}
             {total !== null && (
