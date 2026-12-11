@@ -6,7 +6,7 @@ Template®).
 
 | | |
 |---|---|
-| **Name of product / version** | UH Course Search (web application), commit `ce08366` on branch `a11y/wcag-21-aa` |
+| **Name of product / version** | UH Course Search (web application), commit `7f8869a` on branch `a11y/wcag-21-aa` |
 | **Report date** | 2026-12-10 |
 | **Product description** | A read-only web application for searching University of Hawaiʻi course sections. Four pages: course search (`/`), enrollment analytics (`/analytics`), a prerequisite-graph explorer (`/prereqs`) and a page documenting the site's MCP endpoint (`/mcp`). No accounts, no user-submitted data, no audio or video. |
 | **Contact information** | _[vendor / maintainer name and accessibility contact — to be filled in by the maintainer]_ |

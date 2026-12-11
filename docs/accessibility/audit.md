@@ -258,7 +258,7 @@ finding was re-run by Claude during the merge.
 
 ## Post-fix re-audit
 
-**Date:** 2026-12-10 · **Build:** product code at `ce08366` (branch
+**Date:** 2026-12-10 · **Build:** product code at `7f8869a` (branch
 `a11y/wcag-21-aa`), production build over the same copy of the production
 database as the audit (term 202730).
 
