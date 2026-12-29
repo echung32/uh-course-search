@@ -65,7 +65,7 @@ test("every building's name survives the Apple Maps URL", () => {
 });
 
 test("mapLinks gives nothing for places it can't vouch for", () => {
-  for (const code of [null, "", "ONLINE", "TBA", "OFF/C", "TENNIS", "ZZZ", "constructor", "__proto__"]) {
+  for (const code of [null, "", "ONLINE", "TBA", "OFF/C", "TENNIS", "HAW", "ZZZ", "constructor", "__proto__"]) {
     expect(mapLinks(code, "101"), String(code)).toBeNull();
   }
 });

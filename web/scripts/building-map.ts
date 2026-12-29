@@ -2,8 +2,9 @@
  * Which building each Banner building code means. Reviewed by hand; `yarn
  * buildings` turns it into src/data/buildings.ts (code → pin).
  *
- * Banner codes are unique across all UH campuses (one description each), so the
- * code alone is the key: some sections meet on another campus.
+ * Each Banner code has one description UH-wide, so the code alone is the key:
+ * some sections do meet on another campus. That doesn't stop a campus misusing
+ * another's code (see HAW), so check who uses a code, not just what it says.
  *
  * `prop` is UH's property number on that campus's public map layer. Where a code
  * covers adjoining outlines (wings, phases), the main one is listed.
@@ -42,7 +43,6 @@ export const BUILDINGS: Record<string, Building> = {
     GAR: ["1015", "Gartley Hall"],
     GIL: ["1089", "Gilmore Hall"],
     GRG: ["1019", "George Hall"],
-    HAW: ["1002", "Hawaiʻi Hall"],
     HEM: ["1056", "Hemenway Hall"],
     HIG: ["1165", "Hawaiʻi Institute of Geophysics"],
     HL: ["1199", "Hamilton Library"], // also Hale Laulima's abbreviation (a dorm)
@@ -276,6 +276,7 @@ export const UNMAPPED: Record<string, string> = {
   FARM: "generic name; several campuses have one",
   LIB: "generic name; several campuses have one",
   TENNIS: "generic name; used by both Mānoa and Hilo",
+  HAW: "says Hawaiʻi Hall (Mānoa), but only other campuses use it, for classes titled Hilo",
   HILO: "a town; the room says which school",
   HONOK: "a town; the room says high school or Kō Education Center",
   KEALA: "several schools",

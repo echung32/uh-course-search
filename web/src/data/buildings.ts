@@ -76,7 +76,6 @@ export const BUILDING_PINS: Record<string, BuildingPin> = {
   "GRNSHP": {"name":"Hybrid Electric Vehicle Shop","lat":21.96951,"lng":-159.398073},
   "GT": {"name":"General Technology","lat":21.392824,"lng":-157.985069},
   "HANAHS": {"name":"Hāna High School","lat":20.777154,"lng":-155.998741},
-  "HAW": {"name":"Hawaiʻi Hall","lat":21.29999,"lng":-157.818984},
   "HAWST": {"name":"Hawaiian Studies","lat":21.969765,"lng":-159.395143},
   "HEM": {"name":"Hemenway Hall","lat":21.298811,"lng":-157.819671},
   "HEONA": {"name":"Heona","lat":20.890727,"lng":-156.480435},
