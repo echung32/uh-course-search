@@ -1,16 +1,11 @@
 // Node-only unit tests for the class-location map links: the pin geometry
 // (src/lib/geo.ts), the URLs (src/lib/mapLinks.ts) and the building table (scripts/building-map.ts →
-// src/data/buildings.json). No browser, no app server.
+// src/data/buildings.ts). No browser, no app server.
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { BUILDINGS, UNMAPPED } from "../scripts/building-map";
+import { BUILDING_PINS as buildings } from "../src/data/buildings";
 import { interiorPoint, isInside, type Ring } from "../src/lib/geo";
 import { mapLinks } from "../src/lib/mapLinks";
-
-const buildings: Record<string, { name: string; lat: number; lng: number }> = JSON.parse(
-  readFileSync(join(import.meta.dirname, "../src/data/buildings.json"), "utf8")
-);
 
 test("interiorPoint is the center of a square", () => {
   const square: Ring = [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]];
@@ -43,7 +38,7 @@ test("every mapped building has a name and a point in Hawaii", () => {
   }
 });
 
-test("buildings.json is in step with the table it is generated from", () => {
+test("buildings.ts is in step with the table it is generated from", () => {
   expect(Object.keys(buildings).sort()).toEqual(Object.keys(BUILDINGS).sort());
   for (const [code, b] of Object.entries(BUILDINGS)) expect(buildings[code].name, code).toBe(b.name);
 });

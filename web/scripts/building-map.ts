@@ -1,6 +1,6 @@
 /**
  * Which building each Banner building code means. Reviewed by hand; `yarn
- * buildings` turns it into src/data/buildings.json (code → pin).
+ * buildings` turns it into src/data/buildings.ts (code → pin).
  *
  * Banner codes are unique across all UH campuses (one description each), so the
  * code alone is the key: some sections meet on another campus.
