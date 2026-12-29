@@ -21,6 +21,7 @@ import {
   HintButton,
   TooltipProvider,
 } from "@/components/ui/tooltip";
+import { LocationLink } from "./LocationLink";
 import { SectionDetails } from "./SectionDetails";
 import { attributeFamily, FAMILY_BADGE_CLASS, sortAttributes } from "@/lib/attributes";
 import { cn } from "@/lib/utils";
@@ -180,7 +181,7 @@ function MeetingsTable({ meetings }: { meetings: MeetingTime[] }) {
   const rows = meetings.map((mt) => [
     formatDays(mt) || "—",
     formatTimeRange(mt),
-    decodeBannerText(formatLocation(mt)),
+    <LocationLink building={mt.building} room={mt.room} label={decodeBannerText(formatLocation(mt))} />,
     formatDateRange(mt),
   ]);
   const headers = ["Days", "Time", "Location", "Dates"];

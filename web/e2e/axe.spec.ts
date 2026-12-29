@@ -37,6 +37,17 @@ const SCENARIOS: Record<string, (page: Page) => Promise<void>> = {
     await results(page).getByRole("button", { name: /^\d{5}$/ }).first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
   },
+  "map links open": async (page) => {
+    await page.goto(RESULTS);
+    await waitForResults(page);
+    await results(page).getByRole("button", { name: /open in maps$/ }).first().click();
+    await expect(page.getByRole("link", { name: "Open in Google Maps" })).toBeVisible();
+  },
+  "map links open in dialog": async (page) => {
+    await page.goto("/?term=202710&view=10005");
+    await page.getByRole("dialog").getByRole("button", { name: /open in maps$/ }).first().click();
+    await expect(page.getByRole("link", { name: "Open in Google Maps" })).toBeVisible();
+  },
   "coverage dialog": async (page) => {
     await page.goto(RESULTS);
     await waitForResults(page);
