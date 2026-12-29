@@ -15,6 +15,7 @@
     "db:init": "yarn db:migrate-sqlite --db search && yarn db:migrate-sqlite --db analytics",
     "db:migrate-sqlite": "tsx scripts/migrate-sqlite.ts",
     "db:backup": "tsx scripts/backup-sqlite.ts",
+    "buildings": "tsx scripts/build-buildings.ts",
     "astro": "astro",
     "test": "playwright test",
     "test:ui": "playwright test --ui"

@@ -2,6 +2,7 @@ import { decodeBannerText } from "@/lib/bannerText";
 import { Fragment, type ReactNode } from "react";
 import { CalendarDays } from "lucide-react";
 import { TableCell } from "@/components/ui/table";
+import { LocationLink } from "@/components/LocationLink";
 import {
   formatDateRange,
   formatDays,
@@ -63,8 +64,10 @@ export function ScheduleCells({
       // "to be announced".
       time: time ?? (isOnlineMeeting(mt) ? "—" : "TBA"),
       timeMuted: time === null,
-      room: location,
-      roomMuted: location === "—",
+      building: mt.building,
+      room: mt.room,
+      location,
+      locationMuted: location === "—",
       dates:
         shouldShowMeetingDates(mt, usualDateRange) && mt.startDate && mt.endDate
           ? formatDateRange(mt.startDate, mt.endDate)
@@ -103,7 +106,11 @@ export function ScheduleCells({
         numbered={numbered}
         testId="room"
         parts={lines.map((l) =>
-          l.roomMuted ? <span className="text-muted-foreground">{l.room}</span> : l.room
+          l.locationMuted ? (
+            <span className="text-muted-foreground">{l.location}</span>
+          ) : (
+            <LocationLink building={l.building} room={l.room} label={l.location} />
+          )
         )}
       />
       {showDates && <ScheduleColumn
